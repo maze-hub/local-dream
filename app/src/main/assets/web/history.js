@@ -207,6 +207,7 @@ const History = (() => {
       h('div', { class: 'button-row' },
         h('button', { class: 'button', type: 'button', onclick: () => reuseParams(item) }, '复用参数'),
         h('button', { class: 'button', type: 'button', onclick: () => useAsBaseImage(item) }, icon('i-image'), '用作图生图基础图'),
+        h('button', { class: 'button', type: 'button', onclick: () => Upscale.fromHistory(item) }, icon('i-zap'), '图像超分辨率'),
         h('a', { class: 'button', href: `${item.image_url}?download=1`, download: `localdream-${item.id}` }, icon('i-download'), '下载原图'),
         favoriteButton,
         h('button', { class: 'button danger', type: 'button', onclick: async () => {

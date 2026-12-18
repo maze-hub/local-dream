@@ -156,6 +156,7 @@ import io.github.xororz.localdream.data.UpscalerRepository
 import io.github.xororz.localdream.service.BackendService
 import io.github.xororz.localdream.service.BackgroundGenerationService
 import io.github.xororz.localdream.service.BackgroundGenerationService.GenerationState
+import io.github.xororz.localdream.service.CompletionNotifier
 import io.github.xororz.localdream.ui.components.BlockingProgressOverlay
 import io.github.xororz.localdream.ui.components.GenerationParamsDialog
 import io.github.xororz.localdream.ui.components.ImportParametersDialog
@@ -2231,6 +2232,9 @@ fun ModelRunScreen(
                                                 .writeText(json.toString())
                                         }
                                     }
+                                    // Outcomes of this batch, for the notice at the end.
+                                    var batchDone = 0
+                                    var batchFailed = 0
                                     for (i in 0 until actualBatchCount) {
                                         currentBatchIndex = i + 1
                                         Log.d(
@@ -2307,11 +2311,12 @@ fun ModelRunScreen(
                                             "start service sent - batch $i",
                                         )
 
-                                        BackgroundGenerationService.generationState
-                                            .first { state ->
+                                        val outcome =
+                                            BackgroundGenerationService.generationState.first { state ->
                                                 state is GenerationState.Complete ||
                                                     state is GenerationState.Error
                                             }
+                                        if (outcome is GenerationState.Complete) batchDone += 1 else batchFailed += 1
 
                                         Log.d(
                                             "ModelRunScreen",
@@ -2370,6 +2375,12 @@ fun ModelRunScreen(
                                         "ModelRunScreen",
                                         "all batches completed, isRunning set to false",
                                     )
+                                    // A batch takes long enough that the person
+                                    // may have looked away; a single image
+                                    // shows itself.
+                                    if (actualBatchCount > 1) {
+                                        CompletionNotifier.batchFinished(context, batchDone, batchFailed, fromWeb = false)
+                                    }
                                 }
                             },
                             enabled = serviceState !is GenerationState.Progress &&

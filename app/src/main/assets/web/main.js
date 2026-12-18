@@ -35,5 +35,6 @@
   History.init();
   Settings.init();
   Batch.init();
+  Upscale.init();
   loadCatalog();
 })();

@@ -144,7 +144,12 @@ internal class BatchWebApi(
             val label = item.optText("label")?.trim()?.take(MAX_LABEL_LENGTH)?.ifEmpty { null } ?: "任务 ${index + 1}"
             val image = item.optText("image")?.let { staged(it, label) }
             val mask = item.optText("mask")?.let { staged(it, "$label 的遮罩") }
-            if (!img2imgAvailable && (image != null || mask != null || references.isNotEmpty())) {
+            val jobReferences = item.optJSONArray("reference_images")?.let { stagedAll(it, "$label 的参考图片") }.orEmpty()
+            val pictureCount = listOfNotNull(image, mask).size + jobReferences.size + references.size
+            if (pictureCount > MAX_PICTURES_PER_JOB) {
+                throw WebApiException(400, "“$label”带有 $pictureCount 张图片，一个任务最多 $MAX_PICTURES_PER_JOB 张")
+            }
+            if (!img2imgAvailable && (image != null || mask != null || jobReferences.isNotEmpty() || references.isNotEmpty())) {
                 throw WebApiException(400, "img2img 已在设置中关闭，无法使用图片条件")
             }
             val seed = if (item.isNull("seed")) null else item.optLong("seed", -1L).also(BatchValidation::seed)
@@ -181,6 +186,7 @@ internal class BatchWebApi(
                     ultrafix -> BatchKind.ULTRAFIX
                     mask != null -> BatchKind.INPAINT
                     image != null -> BatchKind.IMG2IMG
+                    jobReferences.isNotEmpty() || references.isNotEmpty() -> BatchKind.EDIT
                     else -> BatchKind.TXT2IMG
                 },
                 prompt = item.optText("prompt") ?: sharedPrompt,
@@ -190,6 +196,7 @@ internal class BatchWebApi(
                 height = jobHeight,
                 image = image,
                 mask = mask,
+                referenceImages = jobReferences,
             )
         }
 
@@ -214,7 +221,12 @@ internal class BatchWebApi(
         )
         if (!runner.submit(settings, jobs)) throw WebApiException(409, "已有队列在运行")
         modelLabel = model.name
-        store.keepOnly(references.map { it.id } + jobs.flatMap { listOfNotNull(it.image?.id, it.mask?.id) })
+        store.keepOnly(
+            references.map { it.id } +
+                jobs.flatMap { job ->
+                    job.referenceImages.map { it.id } + listOfNotNull(job.image?.id, job.mask?.id)
+                },
+        )
         return WebApiResult.json(200, statusJson())
     }
 
@@ -258,11 +270,20 @@ internal class BatchWebApi(
         put("seed", job.job.seed ?: JSONObject.NULL)
         put("prompt", job.job.prompt)
         put("has_image", job.job.image != null)
+        put("references", job.job.referenceImages.size)
         put("status", job.status.name.lowercase())
         put("progress", job.progress)
         put("step", job.step)
         put("total_steps", job.totalSteps)
         put("duration_ms", job.durationMs)
+        // Live elapsed time lets the page show a real per-step pace, including
+        // for a queue that the page only started tracking halfway through.
+        put(
+            "elapsed_ms",
+            job.startedAtMs?.let { started ->
+                if (job.status == BatchJobStatus.RUNNING) System.currentTimeMillis() - started else job.durationMs
+            } ?: JSONObject.NULL,
+        )
         put("error", job.error ?: JSONObject.NULL)
         job.result?.let { result ->
             put("history_id", result.historyId)
@@ -280,5 +301,6 @@ internal class BatchWebApi(
         const val MAX_IMAGE_BYTES = 32L * 1024 * 1024
         const val ULTRAFIX_SIZE_STEP = 8
         const val MAX_LABEL_LENGTH = 120
+        const val MAX_PICTURES_PER_JOB = 16
     }
 }

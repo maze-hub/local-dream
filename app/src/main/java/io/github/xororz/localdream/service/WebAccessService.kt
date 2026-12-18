@@ -19,9 +19,11 @@ import io.github.xororz.localdream.remote.DeviceStatusProvider
 import io.github.xororz.localdream.remote.WebAccessAuthorizer
 import io.github.xororz.localdream.remote.WebAccessServer
 import io.github.xororz.localdream.web.BatchWebApi
+import io.github.xororz.localdream.web.GenerationParamsWebApi
 import io.github.xororz.localdream.web.HistoryWebApi
 import io.github.xororz.localdream.web.ModelWebApi
 import io.github.xororz.localdream.web.SettingsWebApi
+import io.github.xororz.localdream.web.UpscaleWebApi
 import io.github.xororz.localdream.web.WebApiHub
 import java.io.File
 import java.io.IOException
@@ -66,7 +68,19 @@ class WebAccessService : Service() {
             val control = RemoteApiHandler(applicationContext)
             val statusProvider = DeviceStatusProvider(applicationContext)
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val runner = BatchQueueRunner(scope, BatchGenerationEngine(applicationContext, control))
+            val runner = BatchQueueRunner(
+                scope,
+                BatchGenerationEngine(applicationContext, control),
+                onFinished = { queue ->
+                    // The person may have looked away while a long batch ran.
+                    CompletionNotifier.batchFinished(
+                        applicationContext,
+                        queue.jobs.count { it.status == BatchJobStatus.DONE },
+                        queue.jobs.count { it.status == BatchJobStatus.FAILED },
+                        fromWeb = true,
+                    )
+                },
+            )
             val images = StagedImageStore(File(cacheDir, "batch_staging"), IMAGE_LIMIT_BYTES, STAGING_LIMIT_BYTES)
             images.deleteLeftovers()
             queueScope = scope
@@ -78,6 +92,8 @@ class WebAccessService : Service() {
                     ModelWebApi(applicationContext, scope),
                     HistoryWebApi(applicationContext),
                     SettingsWebApi(applicationContext),
+                    GenerationParamsWebApi(applicationContext),
+                    UpscaleWebApi(applicationContext, control, runner),
                 ),
             )
             val newServer = WebAccessServer(

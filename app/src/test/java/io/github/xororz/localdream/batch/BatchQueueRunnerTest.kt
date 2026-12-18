@@ -91,9 +91,9 @@ class BatchQueueRunnerTest {
 
     private fun job(label: String) = BatchJob(label, BatchKind.TXT2IMG, "p", "", null, 512, 512, null)
 
-    private fun awaitEnd() = runBlocking {
+    private fun awaitEnd(target: BatchQueueRunner = runner) = runBlocking {
         withTimeout(5_000) {
-            while (runner.status?.isActive == true) delay(5)
+            while (target.status?.isActive == true) delay(5)
         }
     }
 
@@ -265,7 +265,7 @@ class BatchQueueRunnerTest {
         }
         val local = BatchQueueRunner(scope, failing, clock = { clock.now }, sleeper = { clock.now += it })
         local.submit(settings(), listOf(job("a"), job("b")))
-        awaitEnd()
+        awaitEnd(local)
 
         assertEquals(BatchState.COMPLETED, local.status!!.state)
         assertEquals("no backend", local.status!!.message)
@@ -283,5 +283,29 @@ class BatchQueueRunnerTest {
         }
         assertTrue(thrown)
         assertNull(runner.status)
+    }
+
+    @Test
+    fun theCompletionListenerSeesTheOutcomeButNotACancellation() {
+        val finished = mutableListOf<Pair<Int, Int>>()
+        val listening = BatchQueueRunner(
+            scope,
+            engine,
+            clock = { clock.now },
+            sleeper = { clock.now += it },
+            onFinished = { queue ->
+                finished += queue.jobs.count { it.status == BatchJobStatus.DONE } to
+                    queue.jobs.count { it.status == BatchJobStatus.FAILED }
+            },
+        )
+        engine.failFor = "b"
+        listening.submit(settings(), listOf(job("a"), job("b"), job("c")))
+        runBlocking { withTimeout(5_000) { while (listening.status?.isActive != false) delay(5) } }
+        assertEquals(listOf(2 to 1), finished)
+
+        listening.submit(settings(), listOf(job("d")))
+        assertTrue(listening.cancel())
+        awaitEnd()
+        assertEquals(listOf(2 to 1), finished)
     }
 }

@@ -9,7 +9,6 @@ import io.github.xororz.localdream.data.HistoryManager
 import io.github.xororz.localdream.data.Model
 import io.github.xororz.localdream.data.ModelRepository
 import io.github.xororz.localdream.remote.RemoteHostServer
-import io.github.xororz.localdream.remote.RemoteHostStatus
 import io.github.xororz.localdream.remote.RemoteProtocol
 import io.github.xororz.localdream.ui.screens.GenerationParameters
 import io.github.xororz.localdream.ui.screens.formatGenerationTime
@@ -20,7 +19,6 @@ import java.io.InputStreamReader
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
@@ -67,7 +65,7 @@ class BatchGenerationEngine(
         val found = repository.models.find { it.id == settings.modelId && it.isDownloaded }
             ?: throw BatchFailure("模型不存在或未安装")
         model = found
-        ensureBackend(found, settings)
+        BackendAwait.ensure(control, ::healthy, found.id, settings.width, settings.height, ::BatchFailure, now)
     }
 
     override suspend fun run(
@@ -126,37 +124,6 @@ class BatchGenerationEngine(
 
     override fun abort() {
         activeCall?.cancel()
-    }
-
-    private suspend fun ensureBackend(model: Model, settings: BatchSettings) {
-        val selection = control.select(
-            JSONObject()
-                .put("model_id", model.id)
-                .put("width", settings.width)
-                .put("height", settings.height),
-        )
-        if (selection.code != 200) {
-            throw BatchFailure(selection.body.optString("error").ifEmpty { "无法启动生成后端" })
-        }
-        val deadline = now() + PREPARE_TIMEOUT_MS
-        var errors = 0
-        while (true) {
-            val status = RemoteHostStatus.fromJson(control.status())
-            val ownError = status.errorModelId == null || status.errorModelId == model.id
-            if (status.state == RemoteProtocol.STATE_ERROR && ownError) {
-                // The state may still describe a previous selection for a moment.
-                errors += 1
-                if (errors >= 2) throw BatchFailure(status.message ?: "后端启动失败")
-            } else {
-                errors = 0
-            }
-            val serving = status.state == RemoteProtocol.STATE_RUNNING &&
-                status.servingModelId == model.id &&
-                status.width == settings.width && status.height == settings.height
-            if (serving && healthy()) return
-            if (now() > deadline) throw BatchFailure("等待后端就绪超时（180 秒）")
-            delay(POLL_INTERVAL_MS)
-        }
     }
 
     private fun healthy(): Boolean = runCatching {
@@ -221,10 +188,14 @@ class BatchGenerationEngine(
         job.seed?.let { put("seed", it) }
         job.image?.let { put("image", base64Of(it)) }
         job.mask?.let { put("mask", base64Of(it)) }
-        if (settings.referenceImages.isNotEmpty()) {
-            put("reference_images", JSONArray(settings.referenceImages.map { base64Of(it) }))
+        val references = referencesFor(job, settings)
+        if (references.isNotEmpty()) {
+            put("reference_images", JSONArray(references.map { base64Of(it) }))
         }
     }
+
+    /** The job's own reference pictures followed by the queue's shared ones. */
+    private fun referencesFor(job: BatchJob, settings: BatchSettings): List<StagedImage> = job.referenceImages + settings.referenceImages
 
     private fun base64Of(image: StagedImage): String = Base64.getEncoder().encodeToString(image.file.readBytes())
 
@@ -238,7 +209,7 @@ class BatchGenerationEngine(
     }
 
     private fun modeFor(job: BatchJob, settings: BatchSettings, model: Model): GenerationMode {
-        val editsReferences = settings.referenceImages.isNotEmpty() &&
+        val editsReferences = referencesFor(job, settings).isNotEmpty() &&
             (model.ditKind == "klein" || model.ditKind == "qwen21")
         return when {
             settings.ultrafix -> GenerationMode.ULTRAFIX
@@ -253,8 +224,6 @@ class BatchGenerationEngine(
         private const val TAG = "BatchGenerationEngine"
         private const val BACKEND = "http://127.0.0.1:${RemoteProtocol.GENERATION_PORT}"
         private const val DATA_PREFIX = "data: "
-        private const val PREPARE_TIMEOUT_MS = 180_000L
-        private const val POLL_INTERVAL_MS = 850L
         private val JSON_MEDIA = "application/json".toMediaType()
 
         /** Pixel size of an UltraFix source, without decoding it. */

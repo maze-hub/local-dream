@@ -183,6 +183,14 @@
     <string name="random_seed">ランダムシード(任意)</string>
     <string name="use_last_seed">最後に利用したシードを利用 (%s)</string>
     <string name="batch_count">生成枚数: %d</string>
+    <string name="batch_rest_interval">連続生成の休止間隔: %d 秒</string>
+    <string name="batch_rest_interval_hint">連続生成で 1 枚完了するたびに待つ秒数です。端末を冷やすために使います。0 なら待ちません。Web ページから投入したキューにも同じ間隔が適用されます。</string>
+    <string name="batch_resting">画像を生成中 (%1$d/%2$d)… · %3$d 秒休止</string>
+    <string name="batch_done_channel">タスク完了</string>
+    <string name="batch_done_title">%1$d 件のタスクが完了しました</string>
+    <string name="batch_done_with_failures">%1$d 件が完了、%2$d 件が失敗しました</string>
+    <string name="batch_done_text_web">Web ページから開始したタスクが完了しました。結果は履歴に保存されています。</string>
+    <string name="batch_done_text_phone">連続生成した画像はすべて履歴に保存されています。</string>
     <string name="reproduce">コピー</string>
     <string name="reproduce_params_title">パラメータを再現</string>
     <string name="reproduce_params_hint">プロンプトページに適用する項目を選択してください。</string>
@@ -455,6 +463,27 @@
     <string name="clean_temp_none">削除する一時ファイルはありません</string>
     <string name="clean_temp_done">%s を解放しました</string>
 
+    <!-- Authorized LAN web access -->
+    <string name="network_access_allow">許可</string>
+    <string name="network_access_deny">拒否</string>
+    <string name="web_access_section">Web アクセス</string>
+    <string name="web_access_hint">信頼できる LAN 内で Web インターフェースを開きます。状態の表示や操作の前に、この端末で各デバイスを許可する必要があります。ネイティブの 8081 番ポートはこの端末内からのみアクセスできます。</string>
+    <string name="web_access_start">Web アクセスを有効にする</string>
+    <string name="web_access_stop">Web アクセスを無効にする</string>
+    <string name="web_access_url">他のデバイスで次の URL を開いてください:</string>
+    <string name="web_access_clients">許可済みのデバイス: %1$d 台</string>
+    <string name="web_access_error_host_active">Web アクセスを有効にする前に、ホストモードを終了してください</string>
+    <string name="web_access_error_lan_exposed">Web アクセスを有効にする前に、設定で「LAN からのアクセスを許可」をオフにしてください</string>
+    <string name="web_access_error_server_failed">Web アクセスのポートを開けませんでした</string>
+    <string name="web_access_notify_title">Web アクセスが有効です</string>
+    <string name="web_access_notify">許可されたデバイスだけが LAN の Web インターフェースを利用できます</string>
+    <string name="web_black_hint">Web アクセスが有効です · 戻るキーで戻ります</string>
+    <string name="web_client_request_title">このデバイスを許可しますか？</string>
+    <string name="web_client_request_message">%1$s がこの端末の Web インターフェースへのアクセスを要求しています。許可すると、端末の状態の表示と画像生成の操作が可能になります。\n\nクライアント: %2$s</string>
+    <!-- Local network permission (Android 17) -->
+    <string name="lan_permission_title">ローカルネットワークの許可が必要です</string>
+    <string name="lan_permission_text">Android 17 以降では、LAN 上のデバイスと通信する前にアプリへの許可を求めます。許可がないと、ホストモード、Web アクセス、ホストへの接続は利用できません。</string>
+    <string name="lan_permission_open_settings">アプリ設定を開く</string>
     <!-- Device link (remote control between two devices) -->
     <string name="remote_link">デバイス連携</string>
     <string name="remote_host_section">ホストモード（この端末でモデルを実行）</string>

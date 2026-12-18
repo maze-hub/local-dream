@@ -186,6 +186,11 @@
     <string name="batch_rest_interval">批量任务间隔: %d 秒</string>
     <string name="batch_rest_interval_hint">批量生成时每完成一张后暂停的秒数，用于给设备降温。0 表示不休息。网页端提交的队列使用相同的间隔。</string>
     <string name="batch_resting">正在生成图像 (%1$d/%2$d)… · 休息 %3$d 秒</string>
+    <string name="batch_done_channel">任务完成</string>
+    <string name="batch_done_title">%1$d 个任务已完成</string>
+    <string name="batch_done_with_failures">%1$d 个任务已完成，%2$d 个失败</string>
+    <string name="batch_done_text_web">你从网页发起的任务已全部结束，结果已保存到历史。</string>
+    <string name="batch_done_text_phone">本批次生成的图片已全部保存到历史。</string>
     <string name="reproduce">复制</string>
     <string name="reproduce_params_title">复用参数</string>
     <string name="reproduce_params_hint">选择要应用到提示词页面的字段。</string>
@@ -478,6 +483,10 @@
     <string name="web_client_request_title">允许此设备加入？</string>
     <string name="web_client_request_message">设备 %1$s 请求访问本机网页界面。允许后，它可以查看设备状态并控制图像生成。\n\n客户端：%2$s</string>
 
+    <!-- Local network permission (Android 17) -->
+    <string name="lan_permission_title">需要本地网络权限</string>
+    <string name="lan_permission_text">Android 17 起，应用访问局域网设备前需要你的授权。没有它，受控模式、网页访问和连接主机都无法使用。</string>
+    <string name="lan_permission_open_settings">打开应用设置</string>
     <!-- Device link (remote control between two devices) -->
     <string name="remote_link">设备互联</string>
     <string name="remote_host_section">受控模式（本机运行模型）</string>

@@ -1,8 +1,8 @@
 'use strict';
 
-// The create view: model catalog, backend activation, token count, image
-// inputs and the standalone upscaler. Generation itself goes through the
-// device-side batch queue (batch.js).
+// The create view: model catalog, backend activation, token count and image
+// inputs. Generation itself goes through the device-side batch queue
+// (batch.js); super-resolution lives in upscale.js.
 
 function addBadge(text, accent) {
   const badge = document.createElement('span');
@@ -43,8 +43,8 @@ function renderResolutions(model, preferred) {
   $('aspectPresetField').hidden = !hasPresets;
   $('resolutionCustomFields').hidden = hasPresets;
   $('resolutionSelect').replaceChildren();
+  const previous = preferred || getResolutionSafely();
   if (hasPresets) {
-    const previous = preferred || getResolutionSafely();
     let selectedIndex = -1;
     model.resolutions.forEach((pair, index) => {
       const width = Number(pair[0]);
@@ -60,9 +60,9 @@ function renderResolutions(model, preferred) {
     }
     $('resolutionSelect').selectedIndex = selectedIndex >= 0 ? selectedIndex : 0;
   } else {
-    const size = Number(model.generation_size) > 0 ? Number(model.generation_size) : 512;
-    $('widthInput').value = size;
-    $('heightInput').value = size;
+    const fallback = Number(model.generation_size) > 0 ? Number(model.generation_size) : 512;
+    $('widthInput').value = previous && previous.width > 0 ? previous.width : fallback;
+    $('heightInput').value = previous && previous.height > 0 ? previous.height : fallback;
   }
 }
 
@@ -75,10 +75,13 @@ function getResolutionSafely() {
   }
 }
 
-function applyModel(model, preserveResolution = false) {
+let modelParamsSequence = 0;
+let paramsSaveTimer = null;
+
+async function applyModel(model, preserveResolution = false) {
   if (!model) return;
+  const sequence = ++modelParamsSequence;
   const previous = preserveResolution ? getResolutionSafely() : null;
-  const defaults = model.defaults || {};
   $('modelDescription').textContent = model.description || '设备未提供模型描述。';
   $('modelBadges').replaceChildren();
   addBadge(model.run_on_cpu ? 'CPU 后端' : 'NPU 后端', true);
@@ -87,19 +90,57 @@ function applyModel(model, preserveResolution = false) {
   if (model.is_custom) addBadge('自定义模型');
   if (model.dit_kind) addBadge(`DiT · ${model.dit_kind}`);
   addBadge(`基准 ${model.generation_size || 512}px`);
-  $('promptInput').value = defaults.prompt || '';
-  $('negativePromptInput').value = defaults.negative_prompt || '';
-  $('stepsInput').value = Math.max(1, Math.round(Number(defaults.steps) || 20));
-  $('cfgInput').value = Number.isFinite(Number(defaults.cfg)) ? Number(defaults.cfg) : 7;
-  ensureScheduler(defaults.scheduler);
-  renderResolutions(model, previous);
   // CPU packages can also run on the GPU through OpenCL; NPU packages cannot.
   $('runtimeSelect').closest('.field').hidden = !model.run_on_cpu;
-  // The runtime picker fills the third cell of the second row; denoise then takes one.
   $('denoiseField').style.gridColumn = model.run_on_cpu ? 'auto' : 'span 2';
   $('tokenStatus').textContent = '提示词已改变，可重新计算 Token。';
   $('tokenStatus').className = 'inline-status';
-  setInlineStatus($('modelStatus'), '默认参数已载入。点击“加载模型”以启动对应后端。');
+
+  let saved = null;
+  let loadError = null;
+  if (!preserveResolution) {
+    setInlineStatus($('modelStatus'), '正在读取此模型上次使用的参数…');
+    try {
+      saved = await fetchJson(`/api/model-params?id=${encodeURIComponent(model.id)}`);
+    } catch (error) {
+      loadError = errorText(error);
+    }
+    // A slower answer for a previously selected model must never overwrite the
+    // model the person has switched to in the meantime.
+    if (sequence !== modelParamsSequence) return;
+  }
+
+  const defaults = model.defaults || {};
+  const value = (name, fallback) => saved && saved[name] !== null && saved[name] !== undefined ? saved[name] : fallback;
+  if (!preserveResolution) {
+    $('promptInput').value = value('prompt', defaults.prompt || '');
+    $('negativePromptInput').value = value('negative_prompt', defaults.negative_prompt || '');
+    $('stepsInput').value = Math.max(1, Math.round(Number(value('steps', defaults.steps)) || 20));
+    $('cfgInput').value = Number.isFinite(Number(value('cfg', defaults.cfg))) ? Number(value('cfg', defaults.cfg)) : 7;
+    ensureScheduler(value('scheduler', defaults.scheduler));
+    if (saved) {
+      $('seedInput').value = saved.seed || '';
+      const denoise = Number(saved.denoise);
+      if (Number.isFinite(denoise)) {
+        $('denoiseInput').value = denoise;
+        $('denoiseRange').value = denoise;
+      }
+      $('runtimeSelect').value = saved.use_opencl ? 'opencl' : 'cpu';
+      ['aspectRatio', 'aspectRatioPreset'].forEach((id) => {
+        const select = $(id);
+        if (Array.from(select.options).some((option) => option.value === saved.aspect_ratio)) select.value = saved.aspect_ratio;
+      });
+    }
+  }
+  renderResolutions(model, saved ? { width: Number(saved.width), height: Number(saved.height) } : previous);
+  if (!preserveResolution) {
+    setInlineStatus(
+      $('modelStatus'),
+      loadError ? `读取上次参数失败，已使用默认值：${loadError}` :
+        (saved && saved.has_saved ? '已恢复此模型上次使用的参数。' : '已载入此模型的默认参数。'),
+      loadError ? 'error' : ''
+    );
+  }
   views.catalog.forEach((listener) => listener(state.catalog));
   updateControlStates();
 }
@@ -141,16 +182,16 @@ function renderCatalog(catalog, previousModelId, previousUpscalerId) {
     option.value = '';
     option.textContent = '设备暂无可用放大模型';
     $('upscalerSelect').appendChild(option);
-    setInlineStatus($('upscaleStatus'), '请先在“模型”页下载放大模型，再刷新目录。');
+    setInlineStatus($('upscaleStatus'), '请先在“模型”页下载超分模型，再刷新目录。');
   } else {
     state.catalog.upscalers.forEach((upscaler) => {
       const option = document.createElement('option');
       option.value = upscaler.id;
-      option.textContent = upscaler.id === 'upscaler_anime' ? '动漫图像放大' : (upscaler.id === 'upscaler_realistic' ? '真实图像放大' : upscaler.id);
+      option.textContent = upscalerName(upscaler.id);
       $('upscalerSelect').appendChild(option);
     });
     if (state.catalog.upscalers.some((item) => item.id === previousUpscalerId)) $('upscalerSelect').value = previousUpscalerId;
-    setInlineStatus($('upscaleStatus'), '放大时会自动切换到设备放大后端。');
+    setInlineStatus($('upscaleStatus'), '超分时会自动切换到设备放大后端。');
   }
   $('img2imgSection').hidden = !state.catalog.use_img2img;
   if (!models.length) views.catalog.forEach((listener) => listener(null));
@@ -177,7 +218,7 @@ async function loadCatalog() {
     $('catalogEmpty').hidden = false;
     $('catalogEmpty').textContent = `${errorText(error)}。点击右上角刷新按钮重试。`;
     $('upscalerSelect').replaceChildren(new Option('目录不可用', ''));
-    setInlineStatus($('upscaleStatus'), '模型目录不可用，暂时无法放大。', 'error');
+    setInlineStatus($('upscaleStatus'), '模型目录不可用，暂时无法超分。', 'error');
     views.catalog.forEach((listener) => listener(null));
     toast(errorText(error), 'error');
   } finally {
@@ -439,122 +480,6 @@ function decodeImage(dataUrl) {
   });
 }
 
-async function selectUpscaleImage(file) {
-  try {
-    const selected = await imageSelection(file);
-    const image = await decodeImage(selected.dataUrl);
-    if (!image.naturalWidth || !image.naturalHeight) throw new Error('图片尺寸无效。');
-    state.upscaleImage = { name: selected.name, dataUrl: selected.dataUrl, image, width: image.naturalWidth, height: image.naturalHeight };
-    $('upscaleSource').src = selected.dataUrl;
-    $('upscaleSource').hidden = false;
-    $('upscaleSourcePlaceholder').hidden = true;
-    $('upscaleSourceLabel').textContent = `原图 · ${image.naturalWidth} × ${image.naturalHeight}`;
-    $('upscaleFileSubtitle').textContent = `${selected.name} · ${image.naturalWidth} × ${image.naturalHeight}`;
-    clearUpscaleResult();
-    setInlineStatus($('upscaleStatus'), '图片已解码，可以开始放大。', 'success');
-  } catch (error) {
-    state.upscaleImage = null;
-    toast(errorText(error), 'error');
-  } finally {
-    updateControlStates();
-  }
-}
-
-function clearUpscaleResult() {
-  if (state.upscaleResultUrl) {
-    URL.revokeObjectURL(state.upscaleResultUrl);
-    state.upscaleResultUrl = null;
-  }
-  $('upscaleResult').hidden = true;
-  $('upscaleResult').removeAttribute('src');
-  $('upscaleResultPlaceholder').hidden = false;
-  $('downloadUpscale').hidden = true;
-  $('downloadUpscale').removeAttribute('href');
-}
-
-function imageToRgb(imageInfo) {
-  const canvas = $('rgbCanvas');
-  canvas.width = imageInfo.width;
-  canvas.height = imageInfo.height;
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) throw new Error('浏览器无法创建图像处理画布。');
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(imageInfo.image, 0, 0, canvas.width, canvas.height);
-  let rgba;
-  try {
-    rgba = context.getImageData(0, 0, canvas.width, canvas.height).data;
-  } catch (error) {
-    throw new Error(`无法读取图片像素：${errorText(error)}`);
-  }
-  const rgb = new Uint8Array(imageInfo.width * imageInfo.height * 3);
-  for (let source = 0, target = 0; target < rgb.length; source += 4) {
-    rgb[target++] = rgba[source];
-    rgb[target++] = rgba[source + 1];
-    rgb[target++] = rgba[source + 2];
-  }
-  return rgb;
-}
-
-async function upscale() {
-  if (state.busy || !state.upscaleImage) return;
-  const upscaler = selectedUpscaler();
-  if (!upscaler) {
-    toast('请选择一个可用放大模型。', 'error');
-    return;
-  }
-  const controller = new AbortController();
-  state.upscaleController = controller;
-  clearUpscaleResult();
-  setBusy('upscale', '正在准备图像放大…');
-  setInlineStatus($('upscaleStatus'), '正在将图片转换为 RGB 数据…');
-  try {
-    const rgb = imageToRgb(state.upscaleImage);
-    const pseudoModel = { id: '__upscaler__', name: '独立图像放大' };
-    await activateModel(pseudoModel, 512, 512, controller.signal, true, (message) => {
-      setActivity(message);
-      setInlineStatus($('upscaleStatus'), message);
-    });
-    setActivity('正在放大图像…');
-    setInlineStatus($('upscaleStatus'), `正在上传 ${state.upscaleImage.width} × ${state.upscaleImage.height} RGB 数据并放大…`);
-    const response = await request('/upscale', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/octet-stream',
-        'X-Image-Width': String(state.upscaleImage.width),
-        'X-Image-Height': String(state.upscaleImage.height),
-        'X-Upscaler-Path': upscaler.path
-      },
-      body: rgb,
-      signal: controller.signal
-    });
-    const blob = await response.blob();
-    if (!blob.size) throw new Error('放大服务返回了空图像。');
-    const jpeg = blob.type === 'image/jpeg' ? blob : new Blob([blob], { type: 'image/jpeg' });
-    state.upscaleResultUrl = URL.createObjectURL(jpeg);
-    $('upscaleResult').src = state.upscaleResultUrl;
-    $('upscaleResult').hidden = false;
-    $('upscaleResultPlaceholder').hidden = true;
-    $('downloadUpscale').href = state.upscaleResultUrl;
-    $('downloadUpscale').download = `localdream-upscaled-${Date.now()}.jpg`;
-    $('downloadUpscale').hidden = false;
-    const outputWidth = response.headers.get('X-Output-Width');
-    const outputHeight = response.headers.get('X-Output-Height');
-    setInlineStatus($('upscaleStatus'), `放大完成${outputWidth && outputHeight ? ` · ${outputWidth} × ${outputHeight}` : ''} · ${(jpeg.size / 1024).toFixed(0)} KiB JPEG`, 'success');
-    toast('图像放大完成。', 'success');
-  } catch (error) {
-    if (isAbort(error)) {
-      setInlineStatus($('upscaleStatus'), '放大请求已取消；后端任务可能仍在运行。');
-    } else {
-      setInlineStatus($('upscaleStatus'), `放大失败：${errorText(error)}`, 'error');
-      toast(errorText(error), 'error');
-    }
-  } finally {
-    state.upscaleController = null;
-    setBusy(null);
-    refreshDeviceStatus();
-  }
-}
-
 /** The form as one job description, or null when it is not valid. */
 function readGenerationParams() {
   const model = selectedModel();
@@ -594,6 +519,76 @@ function readGenerationParams() {
   };
 }
 
+/** A valid raw snapshot for autosave, without showing validation toasts. */
+function paramsForSave() {
+  const model = selectedModel();
+  const resolution = getResolutionSafely();
+  if (!model || !resolution) return null;
+  const steps = Number($('stepsInput').value);
+  const cfg = Number($('cfgInput').value);
+  const denoise = Number($('denoiseInput').value);
+  if (!Number.isInteger(steps) || steps < 1 || !Number.isFinite(cfg) || !Number.isFinite(denoise)) return null;
+  let seed = null;
+  const seedText = $('seedInput').value.trim();
+  if (seedText) {
+    seed = Number(seedText);
+    if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) return null;
+  }
+  return {
+    model,
+    width: resolution.width,
+    height: resolution.height,
+    steps,
+    cfg,
+    denoise,
+    scheduler: $('schedulerSelect').value,
+    aspectRatio: getAspectRatio() || '1:1',
+    useOpenCl: $('runtimeSelect').value === 'opencl',
+    prompt: $('promptInput').value,
+    negativePrompt: $('negativePromptInput').value,
+    seed
+  };
+}
+
+async function saveModelParams(params, batchCounts = 1) {
+  return fetchJson('/api/model-params', jsonOptions({
+    model_id: params.model.id,
+    prompt: params.prompt,
+    negative_prompt: params.negativePrompt,
+    steps: params.steps,
+    cfg: params.cfg,
+    seed: params.seed === null ? '' : String(params.seed),
+    width: params.width,
+    height: params.height,
+    denoise: params.denoise,
+    use_opencl: params.useOpenCl,
+    batch_counts: batchCounts,
+    scheduler: params.scheduler,
+    aspect_ratio: params.aspectRatio
+  }));
+}
+
+function scheduleModelParamsSave() {
+  const snapshot = paramsForSave();
+  if (!snapshot || state.busy) return;
+  window.clearTimeout(paramsSaveTimer);
+  paramsSaveTimer = window.setTimeout(() => {
+    saveModelParams(snapshot).catch((error) => {
+      setInlineStatus($('modelStatus'), `参数自动保存失败：${errorText(error)}`, 'error');
+    });
+  }, 900);
+}
+
+/** Flushes the form before a run; a save failure does not block generation. */
+async function saveParamsForGeneration(params, batchCounts) {
+  window.clearTimeout(paramsSaveTimer);
+  try {
+    await saveModelParams(params, batchCounts);
+  } catch (error) {
+    toast(`参数未能保存到手机，但仍会继续生成：${errorText(error)}`, 'error');
+  }
+}
+
 $('generationForm').addEventListener('submit', (event) => {
   event.preventDefault();
   if (state.busy) return;
@@ -619,6 +614,15 @@ $('cancelUpscale').addEventListener('click', () => {
 });
 $('denoiseRange').addEventListener('input', () => { $('denoiseInput').value = $('denoiseRange').value; });
 $('denoiseInput').addEventListener('input', () => { $('denoiseRange').value = $('denoiseInput').value; });
+// Match the phone's per-model persistence, including edits made without a run.
+[
+  'promptInput', 'negativePromptInput', 'stepsInput', 'cfgInput', 'schedulerSelect',
+  'seedInput', 'runtimeSelect', 'denoiseInput', 'denoiseRange', 'widthInput',
+  'heightInput', 'aspectRatio', 'aspectRatioPreset', 'resolutionSelect'
+].forEach((id) => {
+  $(id).addEventListener('input', scheduleModelParamsSave);
+  $(id).addEventListener('change', scheduleModelParamsSave);
+});
 $('baseImageInput').addEventListener('change', (event) => {
   const file = event.target.files[0];
   if (file) selectSingleImage('base', file);
@@ -637,10 +641,10 @@ $('clearBaseImage').addEventListener('click', () => { state.baseImage = null; re
 $('clearMaskImage').addEventListener('click', () => { state.maskImage = null; renderSelectedFile('mask', null); });
 $('upscaleInput').addEventListener('change', (event) => {
   const file = event.target.files[0];
-  if (file) selectUpscaleImage(file);
+  if (file) Upscale.selectImage(file);
   event.target.value = '';
 });
-$('upscaleButton').addEventListener('click', upscale);
+$('upscaleButton').addEventListener('click', () => Upscale.run());
 window.addEventListener('beforeunload', () => {
   if (state.upscaleController) state.upscaleController.abort();
   if (state.upscaleResultUrl) URL.revokeObjectURL(state.upscaleResultUrl);

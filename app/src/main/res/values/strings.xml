@@ -195,6 +195,11 @@
     <string name="batch_rest_interval">Batch rest interval: %d s</string>
     <string name="batch_rest_interval_hint">Pause this many seconds after each image of a batch so the device can cool down. 0 never pauses. Queues submitted from the web page use the same interval.</string>
     <string name="batch_resting">Generating image (%1$d/%2$d)… · resting %3$d s</string>
+    <string name="batch_done_channel">Finished tasks</string>
+    <string name="batch_done_title">%1$d tasks finished</string>
+    <string name="batch_done_with_failures">%1$d tasks finished, %2$d failed</string>
+    <string name="batch_done_text_web">The batch you started from the web page is done. Results are in the history.</string>
+    <string name="batch_done_text_phone">All images of the batch are in the history.</string>
     <string name="reproduce">Reproduce</string>
     <string name="reproduce_params_title">Reproduce Parameters</string>
     <string name="reproduce_params_hint">Pick the fields to apply to the prompt page.</string>
@@ -488,6 +493,10 @@
     <string name="web_client_request_title">Allow this device?</string>
     <string name="web_client_request_message">%1$s wants to access this phone’s web interface. It will be able to view device status and control generation.\n\nClient: %2$s</string>
 
+    <!-- Local network permission (Android 17) -->
+    <string name="lan_permission_title">Local network permission needed</string>
+    <string name="lan_permission_text">Android 17 asks for permission before an app may talk to devices on the local network. Host mode, web access and connecting to a host do not work without it.</string>
+    <string name="lan_permission_open_settings">Open app settings</string>
     <!-- Device link (remote control between two devices) -->
     <string name="remote_link">Device link</string>
     <string name="remote_host_section">Host mode (this device runs models)</string>

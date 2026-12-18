@@ -415,7 +415,7 @@ const Models = (() => {
     $('modelsContent').replaceChildren(
       storageBar(),
       importCard(),
-      listCard('放大模型', '用于“独立图像放大”和生成后放大', data.upscalers.length ? h('div', { class: 'item-list' }, data.upscalers.map(upscalerItem)) : h('div', { class: 'empty-state', text: '此设备没有可用的放大模型。' })),
+      listCard('放大模型', '用于“图像超分辨率”和生成后放大', data.upscalers.length ? h('div', { class: 'item-list' }, data.upscalers.map(upscalerItem)) : h('div', { class: 'empty-state', text: '此设备没有可用的放大模型。' })),
       modelListCard(),
       embeddingCard(),
       filesCard());

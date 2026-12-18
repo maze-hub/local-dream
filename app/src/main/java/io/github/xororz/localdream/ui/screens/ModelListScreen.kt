@@ -88,6 +88,7 @@ import io.github.xororz.localdream.service.ModelDownloadService
 import io.github.xororz.localdream.ui.components.BlockingProgressOverlay
 import io.github.xororz.localdream.ui.components.SmoothCircularWavyProgressIndicator
 import io.github.xororz.localdream.ui.components.SmoothLinearWavyProgressIndicator
+import io.github.xororz.localdream.ui.components.rememberLocalNetworkGate
 import io.github.xororz.localdream.ui.theme.LocalThemeController
 import io.github.xororz.localdream.ui.theme.Motion
 import io.github.xororz.localdream.ui.theme.ThemePreset
@@ -1440,6 +1441,7 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                                         preferences.getBoolean("enable_log_capture", false),
                                     )
                                 }
+                                val lanGate = rememberLocalNetworkGate()
                                 var listenOnAllAddresses by remember {
                                     mutableStateOf(
                                         preferences.getBoolean("listen_on_all_addresses", false),
@@ -1828,11 +1830,16 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                                     title = stringResource(R.string.listen_on_all_addresses),
                                     description = stringResource(R.string.listen_on_all_addresses_hint),
                                     checked = listenOnAllAddresses,
-                                    onCheckedChange = {
-                                        listenOnAllAddresses = it
-                                        preferences.edit {
-                                            putBoolean("listen_on_all_addresses", it)
+                                    onCheckedChange = { enable ->
+                                        val apply = {
+                                            listenOnAllAddresses = enable
+                                            preferences.edit {
+                                                putBoolean("listen_on_all_addresses", enable)
+                                            }
                                         }
+                                        // On Android 17 the open port stays unreachable
+                                        // without the local network permission.
+                                        if (enable) lanGate.run(apply) else apply()
                                     },
                                 )
                             }

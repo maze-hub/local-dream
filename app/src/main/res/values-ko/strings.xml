@@ -183,6 +183,14 @@
     <string name="random_seed">랜덤 시드(선택 사항)</string>
     <string name="use_last_seed">마지막 시드 사용 (%s)</string>
     <string name="batch_count">배치 수: %d</string>
+    <string name="batch_rest_interval">연속 생성 대기 간격: %d초</string>
+    <string name="batch_rest_interval_hint">연속 생성에서 이미지 한 장이 끝날 때마다 기다리는 시간입니다. 기기를 식히는 데 사용하며, 0이면 기다리지 않습니다. 웹 페이지에서 추가한 작업에도 같은 간격이 적용됩니다.</string>
+    <string name="batch_resting">이미지 생성 중 (%1$d/%2$d)… · %3$d초 대기</string>
+    <string name="batch_done_channel">작업 완료</string>
+    <string name="batch_done_title">작업 %1$d개를 완료했습니다</string>
+    <string name="batch_done_with_failures">%1$d개 완료, %2$d개 실패</string>
+    <string name="batch_done_text_web">웹 페이지에서 시작한 작업이 끝났습니다. 결과는 기록에 저장되었습니다.</string>
+    <string name="batch_done_text_phone">연속 생성한 이미지는 모두 기록에 저장되었습니다.</string>
     <string name="reproduce">재사용</string>
     <string name="reproduce_params_title">파라미터 재사용</string>
     <string name="reproduce_params_hint">프롬프트 페이지에 적용할 항목을 선택하세요.</string>
@@ -455,6 +463,27 @@
     <string name="clean_temp_none">정리할 임시 파일이 없습니다</string>
     <string name="clean_temp_done">%s 확보됨</string>
 
+    <!-- Authorized LAN web access -->
+    <string name="network_access_allow">허용</string>
+    <string name="network_access_deny">거부</string>
+    <string name="web_access_section">웹 액세스</string>
+    <string name="web_access_hint">신뢰할 수 있는 LAN에서 웹 인터페이스를 엽니다. 상태를 보거나 조작하려면 먼저 이 기기에서 각 기기를 허용해야 합니다. 기본 8081 포트는 이 기기에서만 접근할 수 있습니다.</string>
+    <string name="web_access_start">웹 액세스 사용</string>
+    <string name="web_access_stop">웹 액세스 중지</string>
+    <string name="web_access_url">다른 기기에서 다음 주소를 여세요:</string>
+    <string name="web_access_clients">허용된 기기: %1$d대</string>
+    <string name="web_access_error_host_active">웹 액세스를 사용하기 전에 호스트 모드를 종료하세요</string>
+    <string name="web_access_error_lan_exposed">웹 액세스를 사용하기 전에 설정에서 \"LAN 접근 허용\"을 끄세요</string>
+    <string name="web_access_error_server_failed">웹 액세스 포트를 열 수 없습니다</string>
+    <string name="web_access_notify_title">웹 액세스가 사용 중입니다</string>
+    <string name="web_access_notify">허용된 기기만 LAN 웹 인터페이스를 사용할 수 있습니다</string>
+    <string name="web_black_hint">웹 액세스 사용 중 · 뒤로 키로 돌아갑니다</string>
+    <string name="web_client_request_title">이 기기를 허용할까요?</string>
+    <string name="web_client_request_message">%1$s에서 이 휴대폰의 웹 인터페이스 접근을 요청합니다. 허용하면 기기 상태를 보고 이미지 생성을 조작할 수 있습니다.\n\n클라이언트: %2$s</string>
+    <!-- Local network permission (Android 17) -->
+    <string name="lan_permission_title">로컬 네트워크 권한이 필요합니다</string>
+    <string name="lan_permission_text">Android 17부터는 LAN의 기기와 통신하기 전에 앱에 권한을 요청합니다. 권한이 없으면 호스트 모드, 웹 액세스, 호스트 연결을 사용할 수 없습니다.</string>
+    <string name="lan_permission_open_settings">앱 설정 열기</string>
     <!-- Device link (remote control between two devices) -->
     <string name="remote_link">기기 연결</string>
     <string name="remote_host_section">호스트 모드(이 기기에서 모델 실행)</string>

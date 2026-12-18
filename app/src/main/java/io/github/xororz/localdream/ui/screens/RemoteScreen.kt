@@ -76,6 +76,7 @@ import io.github.xororz.localdream.service.BackendService
 import io.github.xororz.localdream.service.RemoteHostService
 import io.github.xororz.localdream.service.WebAccessService
 import io.github.xororz.localdream.service.WebAccessStartError
+import io.github.xororz.localdream.ui.components.rememberLocalNetworkGate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -95,6 +96,9 @@ fun RemoteScreen(navController: NavController, modifier: Modifier = Modifier) {
     val webStartError by WebAccessService.startError.collectAsState()
     val pendingWebClient by WebAccessService.pendingClient.collectAsState()
     val servingModelId by BackendService.servingModelId.collectAsState()
+    // Host mode, web access and connecting to a host all need the local
+    // network permission on Android 17; the gate asks for it on first use.
+    val lanGate = rememberLocalNetworkGate()
 
     val msgConnectedTo = stringResource(R.string.remote_connected_to)
     val msgUnreachable = stringResource(R.string.remote_connect_failed_unreachable)
@@ -250,7 +254,7 @@ fun RemoteScreen(navController: NavController, modifier: Modifier = Modifier) {
                             }
                         } else {
                             Button(
-                                onClick = { RemoteHostService.start(context) },
+                                onClick = { lanGate.run { RemoteHostService.start(context) } },
                                 enabled = !webRunning,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
@@ -335,7 +339,7 @@ fun RemoteScreen(navController: NavController, modifier: Modifier = Modifier) {
                             }
                         } else {
                             Button(
-                                onClick = { WebAccessService.start(context) },
+                                onClick = { lanGate.run { WebAccessService.start(context) } },
                                 enabled = !hostRunning,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
@@ -425,22 +429,24 @@ fun RemoteScreen(navController: NavController, modifier: Modifier = Modifier) {
                             Button(
                                 onClick = {
                                     connectError = null
-                                    connecting = true
-                                    scope.launch {
-                                        val result = remoteRepository.connect(hostInput.trim())
-                                        connecting = false
-                                        when (result) {
-                                            is RemoteConnectResult.Success -> {
-                                                Toast.makeText(
-                                                    context,
-                                                    msgConnectedTo.format(result.deviceName),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                                navController.popBackStackIfResumed()
-                                            }
+                                    lanGate.run {
+                                        connecting = true
+                                        scope.launch {
+                                            val result = remoteRepository.connect(hostInput.trim())
+                                            connecting = false
+                                            when (result) {
+                                                is RemoteConnectResult.Success -> {
+                                                    Toast.makeText(
+                                                        context,
+                                                        msgConnectedTo.format(result.deviceName),
+                                                        Toast.LENGTH_SHORT,
+                                                    ).show()
+                                                    navController.popBackStackIfResumed()
+                                                }
 
-                                            is RemoteConnectResult.Unreachable ->
-                                                connectError = msgUnreachable
+                                                is RemoteConnectResult.Unreachable ->
+                                                    connectError = msgUnreachable
+                                            }
                                         }
                                     }
                                 },

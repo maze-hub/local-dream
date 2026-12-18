@@ -92,6 +92,98 @@ const stateNames = {
   ready: '就绪', available: '可用', unavailable: '不可用', unknown: '未知'
 };
 
+const THERMAL_NAMES = {
+  none: '未限频', light: '轻微限频', moderate: '中度限频', severe: '严重限频',
+  critical: '临界温度', emergency: '紧急限频', shutdown: '即将热关机'
+};
+
+const BATTERY_STATE_NAMES = {
+  charging: '正在充电', full: '已充满', discharging: '正在放电', not_charging: '未在充电'
+};
+
+const UPSCALER_NAMES = { upscaler_anime: '动漫', upscaler_realistic: '真实' };
+
+function upscalerName(id) {
+  return `图像超分辨率 · ${UPSCALER_NAMES[id] || id}`;
+}
+
+/**
+ * Tells the person that a batch finished, wherever they are looking: a toast
+ * in the page, a short chime, a browser notification and a changed tab title
+ * while the tab is in the background. The phone posts its own notification.
+ */
+const Notifier = (() => {
+  let audio = null;
+  let armed = false;
+
+  // Browsers only allow sound and notifications after a user gesture; this
+  // runs inside the click that starts a queue.
+  function arm() {
+    if (armed) return;
+    armed = true;
+    try {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (Context) {
+        audio = audio || new Context();
+        if (audio.state === 'suspended') audio.resume().catch(() => {});
+        // A silent buffer marks the context as unlocked by this gesture.
+        const source = audio.createBufferSource();
+        source.buffer = audio.createBuffer(1, 1, 22050);
+        const silent = audio.createGain();
+        silent.gain.value = 0;
+        source.connect(silent).connect(audio.destination);
+        source.start();
+      }
+    } catch (_) { audio = null; }
+    try {
+      if ('Notification' in window && Notification.permission === 'default') {
+        const answer = Notification.requestPermission();
+        if (answer && answer.catch) answer.catch(() => {});
+      }
+    } catch (_) { /* No browser notifications; the page and the phone still tell. */ }
+  }
+
+  function chime() {
+    try {
+      if (!audio) return;
+      if (audio.state === 'suspended') audio.resume().catch(() => {});
+      const start = audio.currentTime + 0.02;
+      [880, 1174.7].forEach((frequency, index) => {
+        const at = start + index * 0.18;
+        const oscillator = audio.createOscillator();
+        const gain = audio.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(0.22, at + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.85);
+        oscillator.connect(gain).connect(audio.destination);
+        oscillator.start(at);
+        oscillator.stop(at + 0.9);
+      });
+    } catch (_) { /* Sound is a courtesy, never an error. */ }
+  }
+
+  const baseTitle = document.title;
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) document.title = baseTitle;
+  });
+
+  function finished(title, body) {
+    chime();
+    try {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        const notice = new Notification(title, { body, tag: 'localdream-batch' });
+        notice.onclick = () => { window.focus(); notice.close(); };
+      }
+    } catch (_) { /* The toast below is the fallback. */ }
+    if (document.hidden) document.title = `✔ ${title}`;
+    toast(`${title}：${body}`, 'success', 10000);
+  }
+
+  return { arm, finished };
+})();
+
 function translatedState(value) {
   if (!value) return '未知';
   return stateNames[String(value).toLowerCase()] || String(value);
@@ -147,6 +239,10 @@ async function request(path, options = {}) {
         }
       }
     } catch (_) { /* The status code remains useful when the body is unreadable. */ }
+    // The native backend answers {"error": {"message": ..., "type": ...}}: an
+    // object, not text. Show the backend's own words instead of failing here.
+    if (detail && typeof detail === 'object') detail = detail.message || JSON.stringify(detail);
+    detail = String(detail || '');
     const suffix = detail ? `：${detail.slice(0, 600)}` : '';
     throw new Error(`请求失败（HTTP ${response.status}）${suffix}`);
   }
@@ -319,9 +415,9 @@ function updateControlStates() {
     $('generateButton').disabled = !model;
     $('tokenizeButton').disabled = !model;
     $('stopBackend').disabled = !(state.latestBackend && state.latestBackend.serving_model_id) && !model;
-    $('upscalerSelect').disabled = !hasUpscalers;
-    $('upscaleInput').disabled = !hasUpscalers;
-    $('upscaleButton').disabled = !hasUpscalers || !state.upscaleImage || !selectedUpscaler();
+  $('upscalerSelect').disabled = !hasUpscalers;
+  $('upscaleInput').disabled = !hasUpscalers;
+  $('upscaleButton').disabled = !hasUpscalers || !state.upscaleImage || !selectedUpscaler();
     const imageInputsEnabled = Boolean(state.catalog && state.catalog.use_img2img);
     $('baseImageInput').disabled = !imageInputsEnabled;
     $('maskImageInput').disabled = !imageInputsEnabled;
@@ -351,6 +447,24 @@ function formatTemperature(value) {
   return value === null || value === undefined || !Number.isFinite(number) ? '不可用' : `${number.toFixed(1)} °C`;
 }
 
+const TEMPERATURE_CLASSES = ['temp-normal', 'temp-warm', 'temp-hot', 'temp-critical'];
+
+// CPU cores tolerate much more heat than the battery. The highest CPU tier is
+// a warning to stop a long batch and let the device cool, not a target to reach.
+function setTemperatureMetric(element, value, battery = false, label = null) {
+  const number = Number(value);
+  element.classList.remove(...TEMPERATURE_CLASSES);
+  element.textContent = formatTemperature(value);
+  if (value === null || value === undefined || !Number.isFinite(number)) return;
+  const limits = battery ? [35, 40, 45] : [60, 75, 85];
+  const level = number < limits[0] ? 0 : (number < limits[1] ? 1 : (number < limits[2] ? 2 : 3));
+  element.classList.add(TEMPERATURE_CLASSES[level]);
+  const name = label || (battery ? '电池温度' : 'CPU 温度');
+  element.title = battery
+    ? `${name}：绿 <35°C，黄 35–39°C，橙 40–44°C，红 ≥45°C`
+    : `${name}：绿 <60°C，黄 60–74°C，橙 75–84°C，红 ≥85°C`;
+}
+
 function updateBackend(backend) {
   if (!backend) return;
   state.latestBackend = backend;
@@ -361,7 +475,7 @@ function updateBackend(backend) {
     ? state.catalog.models.find((item) => item.id === backend.serving_model_id)
     : null;
   $('backendModel').textContent = backend.serving_model_id === '__upscaler__'
-    ? '独立图像放大'
+    ? '图像超分辨率'
     : (model ? model.name : (backend.serving_model_id || '未加载模型'));
   const details = [];
   if (backend.width && backend.height) details.push(`${backend.width} × ${backend.height}`);
@@ -373,50 +487,99 @@ function updateBackend(backend) {
 
 function updateDevice(data) {
   state.latestDevice = data;
-  $('deviceName').textContent = data.device || '未知设备';
-  $('deviceSoc').textContent = `SoC ${data.soc || '不可用'}`;
+  $('deviceName').textContent = data.device || 'Android 设备';
+  $('deviceSoc').textContent = data.soc ? `SoC ${data.soc}` : '';
+  $('deviceSoc').hidden = !data.soc;
   const memory = data.memory || {};
   const total = Number(memory.total_kb);
   const available = Number(memory.available_kb);
   let ramUsed = null;
-  if (Number.isFinite(total) && total > 0 && Number.isFinite(available)) {
+  const memoryAvailable = Number.isFinite(total) && total > 0 && Number.isFinite(available);
+  $('ramValue').closest('.metric').hidden = !memoryAvailable;
+  if (memoryAvailable) {
     const usedRatio = Math.max(0, Math.min(1, (total - available) / total));
     ramUsed = Math.round(usedRatio * 100);
     $('ramPercent').textContent = `${ramUsed}% 已用`;
     $('ramValue').textContent = `${formatKb(available)} 可用`;
     $('ramDetail').textContent = `总计 ${formatKb(total)} · 已用 ${formatKb(Math.max(0, total - available))}`;
     $('ramBar').style.width = `${usedRatio * 100}%`;
-  } else {
-    $('ramPercent').textContent = '—';
-    $('ramValue').textContent = '不可用';
-    $('ramDetail').textContent = '设备未提供有效内存数据';
-    $('ramBar').style.width = '0%';
   }
+
   const cpu = data.cpu || {};
   const usage = Number(cpu.usage_percent);
-  let cpuText = '不可用';
-  if (cpu.usage_percent !== null && cpu.usage_percent !== undefined && Number.isFinite(usage)) {
+  const usageAvailable = cpu.usage_percent !== null && cpu.usage_percent !== undefined && Number.isFinite(usage);
+  let cpuText = null;
+  $('cpuUsage').closest('.metric').hidden = !usageAvailable;
+  if (usageAvailable) {
     const normalized = Math.max(0, Math.min(100, usage));
     cpuText = `${normalized.toFixed(0)}%`;
+    $('cpuUsage').textContent = cpuText;
     $('cpuBar').style.width = `${normalized}%`;
-  } else {
-    $('cpuBar').style.width = '0%';
   }
-  $('cpuUsage').textContent = cpuText;
-  $('cpuTemp').textContent = formatTemperature(cpu.temperature_c);
-  $('batteryTemp').textContent = formatTemperature(data.battery_temperature_c);
+  const cpuTempAvailable = cpu.temperature_c !== null && cpu.temperature_c !== undefined && Number.isFinite(Number(cpu.temperature_c));
+  $('cpuTemp').closest('.metric').hidden = !cpuTempAvailable;
+  setTemperatureMetric($('cpuTemp'), cpu.temperature_c);
+
+  const battery = data.battery || { temperature_c: data.battery_temperature_c };
+  const batteryLevel = Number(battery.level_percent);
+  const batteryLevelAvailable = battery.level_percent !== null && battery.level_percent !== undefined &&
+    Number.isFinite(batteryLevel) && batteryLevel >= 0 && batteryLevel <= 100;
+  const batteryTempAvailable = battery.temperature_c !== null && battery.temperature_c !== undefined && Number.isFinite(Number(battery.temperature_c));
+  const batteryState = BATTERY_STATE_NAMES[battery.state] || null;
+  $('batteryTemp').closest('.metric').hidden = !(batteryLevelAvailable || batteryTempAvailable || batteryState);
+  $('batteryLevel').hidden = !batteryLevelAvailable;
+  if (batteryLevelAvailable) $('batteryLevel').textContent = `${Math.round(batteryLevel)}%`;
+  $('batteryState').hidden = !batteryState;
+  $('batteryState').textContent = batteryState || '';
+  $('batteryTemp').hidden = !batteryTempAvailable;
+  setTemperatureMetric($('batteryTemp'), battery.temperature_c, true);
+
+  const gpu = data.gpu || {};
+  const gpuTempAvailable = gpu.temperature_c !== null && gpu.temperature_c !== undefined && Number.isFinite(Number(gpu.temperature_c));
+  $('gpuTemp').closest('.metric').hidden = !gpuTempAvailable;
+  setTemperatureMetric($('gpuTemp'), gpu.temperature_c, false, 'GPU 温度');
+
+  const thermalStatus = data.thermal && THERMAL_NAMES[data.thermal.status] ? data.thermal.status : null;
+  $('thermalState').closest('.metric').hidden = !thermalStatus;
+  if (thermalStatus) {
+    $('thermalState').textContent = THERMAL_NAMES[thermalStatus];
+    $('thermalState').classList.remove(...TEMPERATURE_CLASSES);
+    $('thermalState').classList.add(thermalStatus === 'none' ? 'temp-normal' :
+      (thermalStatus === 'light' ? 'temp-warm' : (thermalStatus === 'moderate' ? 'temp-hot' : 'temp-critical')));
+    $('thermalDetail').textContent = thermalStatus === 'none'
+      ? '系统尚未降低性能'
+      : '系统正在降低性能；长时间任务可适当增加任务间隔';
+  }
+
   const npu = data.npu || {};
-  $('npuState').textContent = npu.available ? translatedState(npu.state) : '不可用';
-  $('npuDetail').textContent = npu.available
-    ? [npu.model, npu.state ? `状态：${translatedState(npu.state)}` : ''].filter(Boolean).join(' · ') || 'NPU 可用'
-    : '设备报告 NPU 不可用';
+  const npuAvailable = npu.available === true;
+  $('npuState').closest('.metric').hidden = !npuAvailable;
+  const npuTempAvailable = npu.temperature_c !== null && npu.temperature_c !== undefined && Number.isFinite(Number(npu.temperature_c));
+  $('npuTemp').hidden = !npuTempAvailable;
+  setTemperatureMetric($('npuTemp'), npu.temperature_c, false, 'NPU 温度');
+  if (npuAvailable) {
+    $('npuState').textContent = translatedState(npu.state);
+    $('npuDetail').textContent = [
+      npu.model === '__upscaler__' ? '图像超分辨率' : npu.model,
+      npu.accelerator === 'npu' ? 'NPU 加速' : (npu.accelerator === 'cpu' ? 'CPU 推理' : null)
+    ].filter(Boolean).join(' · ') || '硬件已就绪';
+  }
+
   updateBackend(data.backend);
   const parsedTime = data.timestamp ? new Date(data.timestamp) : new Date();
   $('deviceTimestamp').textContent = Number.isNaN(parsedTime.getTime()) ? new Date().toLocaleTimeString() : parsedTime.toLocaleTimeString();
   $('deviceError').hidden = true;
   $('connection').className = 'connection online';
   $('connectionText').textContent = '设备已连接';
-  $('miniStatus').textContent = `CPU ${cpuText} · ${formatTemperature(cpu.temperature_c)} · RAM ${ramUsed === null ? '—' : `${ramUsed}%`}`;
+  // The compact header only contains measurements that actually exist.
+  const mini = [];
+  if (cpuText !== null) mini.push(`CPU ${cpuText}`);
+  if (cpuTempAvailable) mini.push(`CPU ${formatTemperature(cpu.temperature_c)}`);
+  if (npuTempAvailable) mini.push(`NPU ${formatTemperature(npu.temperature_c)}`);
+  if (ramUsed !== null) mini.push(`RAM ${ramUsed}%`);
+  if (batteryLevelAvailable) mini.push(`电量 ${Math.round(batteryLevel)}%`);
+  if (thermalStatus && thermalStatus !== 'none') mini.push(THERMAL_NAMES[thermalStatus]);
+  $('miniStatus').textContent = mini.join(' · ');
 }
 
 async function refreshDeviceStatus() {

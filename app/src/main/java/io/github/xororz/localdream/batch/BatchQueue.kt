@@ -14,6 +14,7 @@ object BatchKind {
     const val TXT2IMG = "txt2img"
     const val IMG2IMG = "img2img"
     const val INPAINT = "inpaint"
+    const val EDIT = "edit"
     const val ULTRAFIX = "ultrafix"
 }
 
@@ -43,7 +44,12 @@ data class BatchSettings(
     val ultrafixDenoiseSteps: Int = 4,
 )
 
-/** One queued generation; [prompt] and [negativePrompt] are fully resolved. */
+/**
+ * One queued generation; [prompt] and [negativePrompt] are fully resolved.
+ * A job may carry several pictures: a base [image] for img2img, a [mask]
+ * for inpaint, and any number of [referenceImages] for the models that edit
+ * with references. The queue's own references are added to them.
+ */
 data class BatchJob(
     val label: String,
     val kind: String,
@@ -55,6 +61,7 @@ data class BatchJob(
     val height: Int,
     val image: StagedImage?,
     val mask: StagedImage? = null,
+    val referenceImages: List<StagedImage> = emptyList(),
 )
 
 data class BatchJobResult(val historyId: Long, val seed: Long, val width: Int, val height: Int)
@@ -108,6 +115,11 @@ class BatchJobState(val job: BatchJob) {
     @Volatile
     var durationMs: Long = 0L
         internal set
+
+    // Start of this attempt, used to report its live per-step pace.
+    @Volatile
+    var startedAtMs: Long? = null
+        internal set
 }
 
 enum class BatchState {
@@ -158,12 +170,17 @@ class BatchStatus internal constructor(val settings: BatchSettings, jobs: List<B
  * Runs the jobs of one queue in order on [engine]: prepare once, then each
  * job, resting for the configured time between two jobs. The queue belongs to
  * the device, so it keeps running when the browser that submitted it goes away.
+ *
+ * [onFinished] runs once a queue has run to its end, whether or not every job
+ * succeeded, so the person can be told it is done. It is not run for a queue
+ * that was cancelled.
  */
 class BatchQueueRunner(
     private val scope: CoroutineScope,
     private val engine: BatchEngine,
     private val clock: () -> Long = System::currentTimeMillis,
     private val sleeper: suspend (Long) -> Unit = { delay(it) },
+    private val onFinished: (BatchStatus) -> Unit = {},
 ) {
     private val lock = Any()
     private var runJob: Job? = null
@@ -276,9 +293,9 @@ class BatchQueueRunner(
         runJob?.cancel()
     }
 
-    private fun finishLocked(queue: BatchStatus, state: BatchState) {
+    private fun finishLocked(queue: BatchStatus, state: BatchState): Boolean {
         // cancel() may already have closed the queue while its job was aborting.
-        if (status !== queue || !queue.isActive) return
+        if (status !== queue || !queue.isActive) return false
         queue.jobs.forEach {
             if (it.status == BatchJobStatus.PENDING) {
                 it.status = BatchJobStatus.CANCELLED
@@ -289,6 +306,7 @@ class BatchQueueRunner(
         queue.currentIndex = -1
         queue.restRemainingSeconds = 0
         queue.preview = null
+        return true
     }
 
     private suspend fun execute(queue: BatchStatus) {
@@ -299,14 +317,21 @@ class BatchQueueRunner(
                 runOne(queue, next)
                 rest(queue)
             }
-            synchronized(lock) { finishLocked(queue, BatchState.COMPLETED) }
+            complete(queue)
         } catch (e: CancellationException) {
             synchronized(lock) { finishLocked(queue, BatchState.CANCELLED) }
             throw e
         } catch (e: Exception) {
             queue.message = e.message ?: "queue failed"
-            synchronized(lock) { finishLocked(queue, BatchState.COMPLETED) }
+            complete(queue)
         }
+    }
+
+    private fun complete(queue: BatchStatus) {
+        val completed = synchronized(lock) { finishLocked(queue, BatchState.COMPLETED) }
+        // Not inside the lock: the listener posts a notification. A listener
+        // failure must not re-enter this through execute()'s catch and post twice.
+        if (completed) onFinished(queue)
     }
 
     /** The next pending job, marked running; null when none is left. Waits while paused. */
@@ -334,6 +359,7 @@ class BatchQueueRunner(
 
     private suspend fun runOne(queue: BatchStatus, job: BatchJobState) {
         val started = clock()
+        job.startedAtMs = started
         queue.preview = null
         try {
             val result = engine.run(job.job, queue.settings) { step, total, preview ->

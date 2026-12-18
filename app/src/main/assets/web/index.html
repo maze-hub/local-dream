@@ -75,6 +75,8 @@
   <main class="shell">
     <!-- ===================== Create ===================== -->
     <section id="createView" class="view" data-view-pane="create">
+      <div id="statusDashboard" class="status-dashboard" hidden></div>
+
       <section class="hero">
         <div>
           <p class="eyebrow">ON-DEVICE AI · LOCAL FIRST</p>
@@ -175,25 +177,29 @@
 
           <section class="card" aria-labelledby="queueTitle">
             <div class="card-head">
-              <div class="card-title-wrap"><span class="step-number">02</span><div><h2 id="queueTitle">批量队列</h2><p class="card-description">一次提交多个任务，由设备依次执行并保存到历史；关闭网页后队列仍会继续。</p></div></div>
+              <div class="card-title-wrap"><span class="step-number">02</span><div><h2 id="queueTitle">批量生成（任务列表）</h2><p class="card-description">把上方的设置加入任务列表，再按顺序一起执行。每个任务都可以有自己的图片、提示词和种子；模型与采样参数所有任务共用。</p></div></div>
             </div>
             <div class="card-body">
               <div id="queueComposer" class="queue-composer" hidden>
                 <div class="form-grid">
-                  <div class="field">
-                    <div class="field-head"><label for="repeatCount">重复次数</label><span class="field-hint">用当前参数与基础图片重复生成</span></div>
-                    <div class="input-with-action"><input id="repeatCount" class="input" type="number" min="1" max="100" step="1" value="4" aria-label="重复次数"><button id="addRepeat" class="button small" type="button"><svg class="icon"><use href="#i-plus"/></svg>加入队列</button></div>
+                  <div class="field full">
+                    <div class="field-head"><span class="label">方式一：把当前设置加为一个任务</span><span class="field-hint">包含上方已选的基础图、遮罩和全部参考图</span></div>
+                    <div><button id="addTask" class="button small" type="button"><svg class="icon"><use href="#i-plus"/></svg>添加任务（用当前设置）</button></div>
                   </div>
                   <div class="field">
-                    <div class="field-head"><span class="label">一组图片</span><span class="field-hint">每张图片一个任务，共用同一提示词</span></div>
-                    <div class="file-box"><input id="batchImagesInput" class="file-input" type="file" accept="image/png,image/jpeg" multiple><label class="file-label" for="batchImagesInput"><span class="file-icon"><svg class="icon"><use href="#i-upload"/></svg></span><span class="file-copy"><span class="file-title">选择多张图片</span><span class="file-subtitle">逐张图生图或修图</span></span></label></div>
+                    <div class="field-head"><label for="repeatCount">方式二：同一设置重复 N 次</label><span class="field-hint">加入 N 个相同任务，种子自动递增或随机</span></div>
+                    <div class="input-with-action"><input id="repeatCount" class="input" type="number" min="1" max="100" step="1" value="4" aria-label="重复次数"><button id="addRepeat" class="button small" type="button"><svg class="icon"><use href="#i-plus"/></svg>加入 N 个任务</button></div>
+                  </div>
+                  <div class="field">
+                    <div class="field-head"><span class="label">方式三：多张图片逐张处理</span><span class="field-hint">每张图片各成为一个图生图任务</span></div>
+                    <div class="file-box"><input id="batchImagesInput" class="file-input" type="file" accept="image/png,image/jpeg" multiple><label class="file-label" for="batchImagesInput"><span class="file-icon"><svg class="icon"><use href="#i-upload"/></svg></span><span class="file-copy"><span class="file-title">选择多张图片</span><span class="file-subtitle">每张图一个任务，共用当前设置</span></span></label></div>
                   </div>
                   <div class="field full">
-                    <div class="field-head"><label for="restSeconds">任务间隔（秒）</label><span class="field-hint">每完成一个任务后休息，用于降温；0 表示不休息</span></div>
+                    <div class="field-head"><label for="restSeconds">每个任务完成后休息（秒）</label><span class="field-hint">给设备降温；0 表示不休息。与手机端批量生成共用此设置</span></div>
                     <input id="restSeconds" class="input" type="number" min="0" max="3600" step="1" value="0">
                   </div>
                   <div class="field full" id="ultrafixField" hidden>
-                    <label class="check-field"><input id="ultrafixToggle" type="checkbox"><span>使用 UltraFix 分块精修<span class="field-hint">对每张图片做整图细节修复，耗时较长；提示词、CFG 与采样器取自上方。</span></span></label>
+                    <label class="check-field"><input id="ultrafixToggle" type="checkbox"><span>使用 UltraFix 分块精修<span class="field-hint">对每个任务的基础图片做整图细节修复，耗时较长；提示词、CFG 与采样器取自上方。</span></span></label>
                     <div class="sub-fields" id="ultrafixFields" hidden>
                       <div><div class="field-head"><label for="ultrafixSteps">总步数</label></div><input id="ultrafixSteps" class="input" type="number" min="1" max="20" step="1" value="10"></div>
                       <div><div class="field-head"><label for="ultrafixDenoise">去噪步数</label></div><input id="ultrafixDenoise" class="input" type="number" min="1" max="10" step="1" value="4"></div>
@@ -202,14 +208,15 @@
                   </div>
                 </div>
                 <div class="queue-actions">
-                  <button id="startQueue" class="button primary" type="button"><svg class="icon"><use href="#i-play"/></svg>开始批量生成</button>
-                  <button id="clearDraft" class="button ghost" type="button"><svg class="icon"><use href="#i-trash"/></svg>清空待提交</button>
+                  <button id="startQueue" class="button primary" type="button"><svg class="icon"><use href="#i-play"/></svg>开始执行任务</button>
+                  <button id="clearDraft" class="button ghost" type="button"><svg class="icon"><use href="#i-trash"/></svg>清空任务列表</button>
                   <span id="draftCount" class="inline-status" role="status"></span>
                 </div>
-                <div id="draftList" class="job-list"></div>
+                <p class="field-hint" style="margin:0">点击任务可展开编辑：增删图片、单独设置提示词和种子。执行期间列表只读。</p>
+                <div id="draftList" class="task-list"></div>
               </div>
 
-              <div id="queueRunPanel" class="queue-run" hidden>
+                <div id="queueHome"><section id="queueRunPanel" class="card queue-run" hidden>
                 <div class="queue-run-head">
                   <div class="queue-run-title"><span id="queueStatePill" class="state-pill">运行中</span><strong id="queueSummary"></strong><span id="queueRestText"></span></div>
                   <div class="button-row">
@@ -231,40 +238,43 @@
                   <div id="queueResults" class="result-strip"></div>
                 </div>
                 <div id="queueJobList" class="job-list"></div>
-              </div>
+              </section></div>
             </div>
           </section>
         </div>
 
         <aside class="side-column">
-          <section class="card" aria-labelledby="deviceTitle">
-            <div class="card-head device-head"><div class="card-title-wrap"><span class="step-number">03</span><div><h2 id="deviceTitle">设备状态</h2><p class="card-description">每 2 秒自动更新</p></div></div><span id="deviceTimestamp" class="refresh-time">尚未更新</span></div>
+          <div id="deviceHome"><section class="card" aria-labelledby="deviceTitle">
+            <div class="card-head device-head"><div class="card-title-wrap"><div><h2 id="deviceTitle">设备状态</h2><p class="card-description">每 2 秒自动更新</p></div></div><span id="deviceTimestamp" class="refresh-time">尚未更新</span></div>
             <div class="card-body">
               <div class="device-identity"><div id="deviceName" class="device-name">正在读取设备…</div><div id="deviceSoc" class="device-soc">SoC —</div></div>
               <div class="metrics">
                 <div class="metric wide"><div class="metric-top"><span>内存 RAM</span><span id="ramPercent">—</span></div><div id="ramValue" class="metric-value small">—</div><div id="ramDetail" class="metric-detail">等待设备数据</div><div class="metric-track"><div id="ramBar" class="metric-fill"></div></div></div>
-                <div class="metric"><div class="metric-top"><span>CPU 使用率</span></div><div id="cpuUsage" class="metric-value">—</div><div class="metric-detail">不可用时不估算</div><div class="metric-track"><div id="cpuBar" class="metric-fill violet"></div></div></div>
-                <div class="metric"><div class="metric-top"><span>CPU 温度</span></div><div id="cpuTemp" class="metric-value">—</div><div class="metric-detail">传感器数据</div></div>
-                <div class="metric"><div class="metric-top"><span>电池温度</span></div><div id="batteryTemp" class="metric-value">—</div><div class="metric-detail">设备传感器</div></div>
-                <div class="metric"><div class="metric-top"><span>NPU</span></div><div id="npuState" class="metric-value small">—</div><div id="npuDetail" class="metric-detail">不显示虚构利用率</div></div>
+                <div class="metric" hidden><div class="metric-top"><span>CPU 使用率</span></div><div id="cpuUsage" class="metric-value">—</div><div class="metric-detail">仅在有真实整机数据时显示</div><div class="metric-track"><div id="cpuBar" class="metric-fill violet"></div></div></div>
+                <div class="metric" hidden><div class="metric-top"><span>CPU 温度</span></div><div id="cpuTemp" class="metric-value">—</div><div class="metric-detail">传感器数据</div></div>
+                <div class="metric" hidden><div class="metric-top"><span>电池</span><span id="batteryTemp" class="metric-temp" hidden>—</span></div><div id="batteryLevel" class="metric-value" hidden>—</div><div id="batteryState" class="metric-detail" hidden></div></div>
+                <div class="metric" hidden><div class="metric-top"><span>GPU 温度</span></div><div id="gpuTemp" class="metric-value">—</div><div class="metric-detail">图形处理器传感器</div></div>
+                <div class="metric" hidden><div class="metric-top"><span>热管理</span></div><div id="thermalState" class="metric-value small">—</div><div id="thermalDetail" class="metric-detail">系统热限频状态</div></div>
+                <div class="metric" hidden><div class="metric-top"><span>NPU</span><span id="npuTemp" class="metric-temp" hidden>—</span></div><div id="npuState" class="metric-value small">—</div><div id="npuDetail" class="metric-detail"></div></div>
                 <div class="metric wide"><div class="metric-top"><span>生成后端</span><span id="backendState" class="state-pill">未知</span></div><div id="backendModel" class="metric-value small">—</div><div id="backendDetail" class="metric-detail">尚未收到状态</div></div>
               </div>
               <p id="deviceError" class="inline-status error" role="alert" hidden></p>
             </div>
-          </section>
+          </section></div>
 
           <section class="card" aria-labelledby="upscaleTitle">
-            <div class="card-head"><div class="card-title-wrap"><span class="step-number">04</span><div><h2 id="upscaleTitle">独立图像放大</h2><p class="card-description">原始 RGB 上传，JPEG 结果返回</p></div></div></div>
+            <div class="card-head"><div class="card-title-wrap"><span class="step-number">03</span><div><h2 id="upscaleTitle">图像超分辨率</h2><p class="card-description">图片上传到手机执行，JPEG 结果返回</p></div></div></div>
             <div class="card-body">
-              <div class="field"><div class="field-head"><label for="upscalerSelect">放大模型</label></div><select id="upscalerSelect" class="select"><option value="">正在读取…</option></select></div>
-              <div class="field" style="margin-top:14px"><span class="label" style="margin-bottom:7px">待放大图片</span><div class="file-box"><input id="upscaleInput" class="file-input" type="file" accept="image/png,image/jpeg"><label class="file-label" for="upscaleInput"><span class="file-icon"><svg class="icon"><use href="#i-upload"/></svg></span><span class="file-copy"><span class="file-title">选择 PNG / JPEG</span><span id="upscaleFileSubtitle" class="file-subtitle">在浏览器中解码为 RGB</span></span></label></div></div>
+              <div class="field"><div class="field-head"><label for="upscalerSelect">超分模型</label></div><select id="upscalerSelect" class="select"><option value="">正在读取…</option></select></div>
+              <div class="field" style="margin-top:12px"><div class="field-head"><label for="upscaleScale">放大倍率</label></div><select id="upscaleScale" class="select"><option value="2">2 倍</option><option value="3">3 倍</option><option value="4" selected>4 倍</option></select><p id="upscaleScaleHint" class="field-hint">模型固定按 4 倍放大，2 倍和 3 倍是在结果上缩小。</p></div>
+              <div class="field" style="margin-top:14px"><span class="label" style="margin-bottom:7px">待超分图片</span><div class="file-box"><input id="upscaleInput" class="file-input" type="file" accept="image/png,image/jpeg"><label class="file-label" for="upscaleInput"><span class="file-icon"><svg class="icon"><use href="#i-upload"/></svg></span><span class="file-copy"><span class="file-title">选择 PNG / JPEG</span><span id="upscaleFileSubtitle" class="file-subtitle">长边超过 2048 像素会先自动缩小</span></span></label></div></div>
               <div class="upscale-preview">
-                <div class="upscale-image-wrap"><div id="upscaleSourceLabel" class="upscale-image-label">原图</div><div class="upscale-image-box"><img id="upscaleSource" alt="待放大原图" hidden><span id="upscaleSourcePlaceholder">尚未选择图片</span></div></div>
-                <div class="upscale-image-wrap"><div class="upscale-image-label">放大结果</div><div class="upscale-image-box"><img id="upscaleResult" alt="放大结果" hidden><span id="upscaleResultPlaceholder">结果将在这里显示</span></div></div>
+                <div class="upscale-image-wrap"><div id="upscaleSourceLabel" class="upscale-image-label">原图</div><div class="upscale-image-box"><img id="upscaleSource" alt="待超分原图" hidden><span id="upscaleSourcePlaceholder">尚未选择图片</span></div></div>
+                <div class="upscale-image-wrap"><div class="upscale-image-label">超分结果</div><div class="upscale-image-box"><img id="upscaleResult" alt="超分结果" hidden><span id="upscaleResultPlaceholder">结果将在这里显示</span></div></div>
               </div>
-              <div class="upscale-actions"><button id="upscaleButton" class="button primary" type="button"><svg class="icon"><use href="#i-zap"/></svg>开始放大</button><button id="cancelUpscale" class="button danger" type="button" data-allow-busy hidden><svg class="icon"><use href="#i-x"/></svg>取消请求</button></div>
-              <a id="downloadUpscale" class="button small download-upscale" download hidden><svg class="icon"><use href="#i-download"/></svg>下载放大结果</a>
-              <p id="upscaleStatus" class="inline-status" role="status">放大时会自动切换到设备放大后端。</p>
+              <div class="upscale-actions"><button id="upscaleButton" class="button primary" type="button"><svg class="icon"><use href="#i-zap"/></svg>开始超分</button><button id="cancelUpscale" class="button danger" type="button" data-allow-busy hidden><svg class="icon"><use href="#i-x"/></svg>停止等待</button></div>
+              <a id="downloadUpscale" class="button small download-upscale" download hidden><svg class="icon"><use href="#i-download"/></svg>下载超分结果</a>
+              <p id="upscaleStatus" class="inline-status" role="status">超分时手机会自动切换到放大后端；历史记录中的图片也可以直接超分。</p>
             </div>
           </section>
         </aside>
@@ -323,11 +333,11 @@
 
   <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="false"></div>
   <div id="modalRoot"></div>
-  <canvas id="rgbCanvas" hidden></canvas>
 
   <script src="/core.js"></script>
   <script src="/app.js"></script>
   <script src="/batch.js"></script>
+  <script src="/upscale.js"></script>
   <script src="/models.js"></script>
   <script src="/history.js"></script>
   <script src="/settings.js"></script>

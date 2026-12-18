@@ -57,6 +57,24 @@
 .queue-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .queue-actions .inline-status { margin: 0; }
 
+/* The task list: one collapsible card per task */
+.task-list { display: grid; gap: 8px; }
+.task { border: 1px solid var(--line); border-radius: 12px; background: var(--fill-1); overflow: hidden; }
+.task.open { border-color: rgba(var(--accent-rgb), .45); }
+.task-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; cursor: pointer; }
+.task-head:hover { background: var(--fill-2); }
+.task-head:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: -2px; }
+.picture-strip { display: flex; flex-wrap: wrap; gap: 4px; max-width: 190px; }
+.task-editor { display: grid; gap: 12px; padding: 4px 14px 14px; border-top: 1px solid var(--line); }
+.task-editor .field { display: grid; gap: 6px; margin-top: 10px; }
+.picture-grid { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.picture-chip { position: relative; display: inline-grid; gap: 2px; justify-items: center; }
+.picture-chip img { width: 56px; height: 56px; object-fit: cover; border-radius: 9px; border: 1px solid var(--line); background: var(--image-bg); }
+.picture-role { color: var(--subtle); font-size: 10px; }
+.picture-remove { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; color: #fff; background: var(--danger, #d9534f); font-size: 12px; line-height: 18px; cursor: pointer; }
+.picture-remove:disabled { opacity: .35; cursor: default; }
+.picture-add { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
 /* Queue: job rows, shared by the draft and the running queue */
 .job-list { display: grid; gap: 8px; }
 .job-row {
@@ -83,9 +101,14 @@
 .job-result img { width: 44px; height: 44px; border-radius: 9px; object-fit: cover; background: var(--image-bg); border: 1px solid var(--line); cursor: zoom-in; }
 .job-error { color: var(--danger); font-size: 11px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .job-time { color: var(--subtle); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.job-inputs { display: grid; gap: 6px; min-width: 0; }
-.job-inputs .input { height: 32px; font-size: 11px; }
-.job-inputs .seed { max-width: 120px; }
+
+/* Live status comes first: task progress beside device metrics on wide screens. */
+.status-dashboard { display: grid; gap: 22px; margin-bottom: 24px; align-items: start; }
+.status-dashboard.has-queue { grid-template-columns: minmax(0, 1.25fr) minmax(320px, .75fr); }
+.status-dashboard .queue-run { margin: 0; padding: 18px; border-top: 0; }
+.status-dashboard .queue-run-body { grid-template-columns: minmax(0, 1fr); }
+.status-dashboard .queue-run-body .output-frame { min-height: 200px; }
+.status-dashboard .device-head { padding-top: 16px; }
 
 /* Queue: the running panel */
 .queue-run { display: grid; gap: 14px; margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--line); }
@@ -221,15 +244,17 @@
 .sticky-actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 0; background: linear-gradient(transparent, var(--bg) 40%); }
 
 @media (max-width: 1000px) {
+  .status-dashboard.has-queue { grid-template-columns: 1fr; }
   .queue-run-body, .viewer, .import-grid { grid-template-columns: 1fr; }
   .settings-grid { columns: 1; }
-  .job-row.editable { grid-template-columns: 34px minmax(0, 1fr) auto; }
-  .job-row.editable .job-inputs { grid-column: 2 / -1; }
 }
 @media (max-width: 540px) {
   .sub-fields { grid-template-columns: 1fr; }
   .job-row { grid-template-columns: 34px minmax(0, 1fr); }
   .job-side { grid-column: 2 / -1; justify-content: flex-end; }
+  .task-head { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .task-head .button-row { justify-content: flex-end; }
+  .picture-strip { max-width: none; }
   .item { grid-template-columns: 1fr; }
   .item-actions { justify-content: flex-start; }
   .history-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }

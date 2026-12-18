@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
+import android.os.PowerManager
 import java.io.File
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
@@ -33,9 +34,47 @@ object CpuUsageCalculator {
         val total = Regex("([0-9.]+)%cpu").find(output)?.groupValues?.get(1)?.toFloatOrNull()
         val idle = Regex("([0-9.]+)%idle").find(output)?.groupValues?.get(1)?.toFloatOrNull()
         if (total == null || idle == null || total <= 0f) return null
-        return ((total - idle) * 100f / total).coerceIn(0f, 100f)
+        val usage = ((total - idle) * 100f / total).coerceIn(0f, 100f)
+        // With hidepid, top sees only the app's own processes and its summary
+        // is pinned at 0% user + 0% system + 100% idle. That is missing data,
+        // not an idle device. A real zero from /proc/stat is still accepted.
+        return usage.takeIf { it > 0f }
     }
 }
+
+/** True for a CPU temperature sensor, not its step or hardware trip threshold. */
+internal fun isCpuTemperatureSensor(type: String): Boolean {
+    val name = type.trim().lowercase()
+    return name.startsWith("cpu") && !name.contains("step") && !name.contains("trip")
+}
+
+/** Qualcomm names the NPU/compute-DSP sensors npu-usr or nsphmx/nsphvx. */
+internal fun isNpuTemperatureSensor(type: String): Boolean {
+    val name = type.trim().lowercase()
+    if (name.contains("step") || name.contains("trip")) return false
+    return name == "npu" || name.startsWith("npu-") || name.startsWith("nsp")
+}
+
+/** GPU sensors are gpuss-* on recent Qualcomm chips and gpu-usr on others. */
+internal fun isGpuTemperatureSensor(type: String): Boolean {
+    val name = type.trim().lowercase()
+    if (name.contains("step") || name.contains("trip")) return false
+    return name == "gpu" || name.startsWith("gpu-") || name.startsWith("gpuss")
+}
+
+/** Android's thermal throttling levels, as stable names for the web API. */
+internal fun thermalStatusName(status: Int): String? = when (status) {
+    PowerManager.THERMAL_STATUS_NONE -> "none"
+    PowerManager.THERMAL_STATUS_LIGHT -> "light"
+    PowerManager.THERMAL_STATUS_MODERATE -> "moderate"
+    PowerManager.THERMAL_STATUS_SEVERE -> "severe"
+    PowerManager.THERMAL_STATUS_CRITICAL -> "critical"
+    PowerManager.THERMAL_STATUS_EMERGENCY -> "emergency"
+    PowerManager.THERMAL_STATUS_SHUTDOWN -> "shutdown"
+    else -> null
+}
+
+private data class BatterySnapshot(val levelPercent: Int?, val state: String?, val temperatureC: Float?)
 
 /** Real, locally readable device metrics; unavailable values stay null. */
 class DeviceStatusProvider(context: Context) {
@@ -52,6 +91,7 @@ class DeviceStatusProvider(context: Context) {
         val cpuUsage = CpuUsageCalculator.usagePercent(previousCpuTimes, currentCpuTimes)
             ?: readToyboxTopUsage()
         previousCpuTimes = currentCpuTimes
+        val battery = readBattery()
         val state = backend.optString("state", "idle")
         val npuState = when {
             state == "idle" -> "idle"
@@ -79,12 +119,22 @@ class DeviceStatusProvider(context: Context) {
                     .putNullable("usage_percent", cpuUsage?.toDouble())
                     .putNullable("temperature_c", readCpuTemperature()?.toDouble()),
             )
-            putNullable("battery_temperature_c", readBatteryTemperature()?.toDouble())
+            putNullable("battery_temperature_c", battery.temperatureC?.toDouble())
+            put(
+                "battery",
+                JSONObject()
+                    .putNullable("level_percent", battery.levelPercent)
+                    .putNullable("state", battery.state)
+                    .putNullable("temperature_c", battery.temperatureC?.toDouble()),
+            )
+            put("gpu", JSONObject().putNullable("temperature_c", readGpuTemperature()?.toDouble()))
+            put("thermal", JSONObject().putNullable("status", readThermalStatus()))
             put(
                 "npu",
                 JSONObject()
                     .put("available", hasNpu())
                     .put("state", npuState)
+                    .putNullable("temperature_c", readNpuTemperature()?.toDouble())
                     .putNullable("model", backend.optionalString("serving_model_id"))
                     .putNullable(
                         "accelerator",
@@ -105,20 +155,49 @@ class DeviceStatusProvider(context: Context) {
     private fun hasNpu(): Boolean = File("/dev/msm_npu").exists() ||
         (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Build.SOC_MODEL.startsWith("SM"))
 
-    private fun readCpuTemperature(): Float? = try {
+    private fun readCpuTemperature(): Float? = readThermalTemperature(::isCpuTemperatureSensor)
+
+    private fun readNpuTemperature(): Float? = readThermalTemperature(::isNpuTemperatureSensor)
+
+    private fun readThermalTemperature(sensor: (String) -> Boolean): Float? = try {
         File("/sys/class/thermal").listFiles()?.mapNotNull { zone ->
             val type = runCatching { File(zone, "type").readText().trim() }.getOrNull() ?: return@mapNotNull null
-            if (!type.startsWith("cpu") || type.contains("step")) return@mapNotNull null
+            if (!sensor(type)) return@mapNotNull null
             runCatching { File(zone, "temp").readText().trim().toFloat() / 1000f }.getOrNull()
         }?.maxOrNull()
     } catch (_: Exception) {
         null
     }
 
-    private fun readBatteryTemperature(): Float? {
-        val intent = appContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val temperature = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
-        return if (temperature >= 0) temperature / 10f else null
+    private fun readGpuTemperature(): Float? = readThermalTemperature(::isGpuTemperatureSensor)
+
+    private fun readThermalStatus(): String? {
+        if (Build.VERSION.SDK_INT < 29) return null
+        val status = runCatching {
+            appContext.getSystemService(PowerManager::class.java)?.currentThermalStatus
+        }.getOrNull() ?: return null
+        return thermalStatusName(status)
+    }
+
+    private fun readBattery(): BatterySnapshot {
+        val intent = runCatching {
+            appContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        }.getOrNull()
+        val rawTemperature = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+        val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val state = when (intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
+            BatteryManager.BATTERY_STATUS_CHARGING -> "charging"
+            BatteryManager.BATTERY_STATUS_FULL -> "full"
+            BatteryManager.BATTERY_STATUS_DISCHARGING -> "discharging"
+            BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "not_charging"
+            else -> null
+        }
+        return BatterySnapshot(
+            levelPercent = if (level >= 0 && scale > 0) (level * 100) / scale else null,
+            state = state,
+            temperatureC = if (rawTemperature >= 0) rawTemperature / 10f else null,
+        )
     }
 
     private fun readFirstLine(path: String): String? = try {

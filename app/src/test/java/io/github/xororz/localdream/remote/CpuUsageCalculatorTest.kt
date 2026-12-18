@@ -50,4 +50,42 @@ class CpuUsageCalculatorTest {
         assertNull(CpuUsageCalculator.parseProcStat("not cpu data"))
         assertNull(CpuUsageCalculator.parseProcStat("cpu 1 2 nope 4"))
     }
+
+    @Test
+    fun restrictedToyboxTopIsUnavailableInsteadOfZero() {
+        val hiddenProcesses = "800%cpu 0%user 0%nice 0%sys 800%idle 0%iow 0%irq 0%sirq 0%host"
+        assertNull(CpuUsageCalculator.parseToyboxTop(hiddenProcesses))
+    }
+
+    @Test
+    fun hardwareTripThresholdsAreNotCpuTemperatures() {
+        assertEquals(true, isCpuTemperatureSensor("cpu-0-0-1"))
+        assertEquals(true, isCpuTemperatureSensor("cpullc-0-0"))
+        assertEquals(false, isCpuTemperatureSensor("cpu-hw-trip-0"))
+        assertEquals(false, isCpuTemperatureSensor("cpu-step-0"))
+        assertEquals(false, isCpuTemperatureSensor("battery"))
+    }
+
+    @Test
+    fun npuSensorsIncludeUsrAndNspButExcludeThresholds() {
+        assertEquals(true, isNpuTemperatureSensor("npu-usr"))
+        assertEquals(true, isNpuTemperatureSensor("nsphmx-0"))
+        assertEquals(true, isNpuTemperatureSensor("nsphvx-1"))
+        assertEquals(false, isNpuTemperatureSensor("npu-step"))
+        assertEquals(false, isNpuTemperatureSensor("npu-trip"))
+        assertEquals(false, isNpuTemperatureSensor("cpu-0-0"))
+        assertEquals(false, isNpuTemperatureSensor("battery"))
+    }
+
+    @Test
+    fun gpuSensorsAndThermalStatesAreMapped() {
+        assertEquals(true, isGpuTemperatureSensor("gpuss-0"))
+        assertEquals(true, isGpuTemperatureSensor("gpu-usr"))
+        assertEquals(false, isGpuTemperatureSensor("gpu-step"))
+        assertEquals(false, isGpuTemperatureSensor("npu-usr"))
+        assertEquals("none", thermalStatusName(0))
+        assertEquals("moderate", thermalStatusName(2))
+        assertEquals("shutdown", thermalStatusName(6))
+        assertNull(thermalStatusName(99))
+    }
 }
