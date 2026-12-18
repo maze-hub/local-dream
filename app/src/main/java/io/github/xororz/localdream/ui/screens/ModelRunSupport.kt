@@ -23,6 +23,7 @@ import io.github.xororz.localdream.service.BackgroundGenerationService
 import io.github.xororz.localdream.utils.Http
 import java.io.ByteArrayOutputStream
 import java.util.Base64
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -566,3 +567,10 @@ data class GenerationParameters(
     val scheduler: String = "dpm",
     val mode: GenerationMode = GenerationMode.UNKNOWN,
 )
+
+/** Wall-clock time of one generation, in the short form the history stores. */
+internal fun formatGenerationTime(durationMs: Long): String = when {
+    durationMs < 1000 -> "${durationMs}ms"
+    durationMs < 60000 -> String.format(Locale.US, "%.1fs", durationMs / 1000.0)
+    else -> String.format(Locale.US, "%dm%ds", durationMs / 60000, (durationMs % 60000) / 1000)
+}

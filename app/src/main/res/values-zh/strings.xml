@@ -183,6 +183,9 @@
     <string name="random_seed">随机种子 (可选)</string>
     <string name="use_last_seed">使用上次的种子 (%s)</string>
     <string name="batch_count">批次数量: %d</string>
+    <string name="batch_rest_interval">批量任务间隔: %d 秒</string>
+    <string name="batch_rest_interval_hint">批量生成时每完成一张后暂停的秒数，用于给设备降温。0 表示不休息。网页端提交的队列使用相同的间隔。</string>
+    <string name="batch_resting">正在生成图像 (%1$d/%2$d)… · 休息 %3$d 秒</string>
     <string name="reproduce">复制</string>
     <string name="reproduce_params_title">复用参数</string>
     <string name="reproduce_params_hint">选择要应用到提示词页面的字段。</string>
@@ -454,6 +457,26 @@
     <string name="clean_temp_confirm">清理 %s 临时文件（中断的下载和临时缓冲）？</string>
     <string name="clean_temp_none">没有可清理的临时文件</string>
     <string name="clean_temp_done">已释放 %s</string>
+
+    <!-- Device approval dialog of the web interface -->
+    <string name="network_access_allow">允许</string>
+    <string name="network_access_deny">拒绝</string>
+
+    <!-- Authorized LAN web access -->
+    <string name="web_access_section">网页访问</string>
+    <string name="web_access_hint">在可信局域网内主动开启网页界面。每台设备都必须在本机获得允许后，才能查看状态或控制应用。原生 8081 端口仍仅限本机访问。</string>
+    <string name="web_access_start">启用网页访问</string>
+    <string name="web_access_stop">停用网页访问</string>
+    <string name="web_access_url">在其他设备上打开以下网址：</string>
+    <string name="web_access_clients">已允许的设备：%1$d 台</string>
+    <string name="web_access_error_host_active">请先退出受控模式，再启用网页访问</string>
+    <string name="web_access_error_lan_exposed">请先在设置中关闭“允许局域网访问”，再启用网页访问</string>
+    <string name="web_access_error_server_failed">无法打开网页访问端口</string>
+    <string name="web_access_notify_title">网页访问已启用</string>
+    <string name="web_access_notify">只有获得允许的设备才能使用局域网网页界面</string>
+    <string name="web_black_hint">网页访问运行中 · 按返回键返回</string>
+    <string name="web_client_request_title">允许此设备加入？</string>
+    <string name="web_client_request_message">设备 %1$s 请求访问本机网页界面。允许后，它可以查看设备状态并控制图像生成。\n\n客户端：%2$s</string>
 
     <!-- Device link (remote control between two devices) -->
     <string name="remote_link">设备互联</string>

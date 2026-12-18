@@ -57,10 +57,14 @@ data class HistoryFilter(
     // strip and the seed-on-open effect without loading the whole history.
     fun toRecentQuery(limit: Int): SupportSQLiteQuery = buildQuery(projection = "*", ordered = true, limit = limit)
 
+    // One page of full rows, in display order. Backs the web history page.
+    fun toPageQuery(limit: Int, offset: Int): SupportSQLiteQuery = buildQuery(projection = "*", ordered = true, limit = limit, offset = offset)
+
     private fun buildQuery(
         projection: String,
         ordered: Boolean,
         limit: Int? = null,
+        offset: Int? = null,
     ): SupportSQLiteQuery {
         val where = mutableListOf<String>()
         val args = mutableListOf<Any>()
@@ -123,7 +127,7 @@ data class HistoryFilter(
         } else {
             ""
         }
-        val limitClause = if (limit != null) "LIMIT $limit" else ""
+        val limitClause = if (limit != null) "LIMIT $limit OFFSET ${offset ?: 0}" else ""
 
         val sql = "SELECT $projection FROM generation_history $whereClause $orderClause $limitClause"
 

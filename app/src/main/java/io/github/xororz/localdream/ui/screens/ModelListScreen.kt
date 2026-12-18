@@ -94,16 +94,13 @@ import io.github.xororz.localdream.ui.theme.ThemePreset
 import io.github.xororz.localdream.ui.theme.scheme
 import io.github.xororz.localdream.utils.LogCapture
 import io.github.xororz.localdream.utils.TempCleaner
-import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
-import java.io.OutputStream
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
-import java.util.zip.ZipInputStream
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -1605,6 +1602,36 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                                             )
                                         }
                                     }
+                                }
+                                // Rest between the jobs of a batch, on this device
+                                // and for queues submitted from the web page.
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                ) {
+                                    var restSeconds by remember {
+                                        mutableIntStateOf(AppPreferences.batchRestSeconds(context))
+                                    }
+                                    Text(
+                                        text = stringResource(R.string.batch_rest_interval, restSeconds),
+                                        style = MaterialTheme.typography.titleSmall,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.batch_rest_interval_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Slider(
+                                        value = restSeconds.toFloat(),
+                                        onValueChange = {
+                                            restSeconds = it.toInt()
+                                            AppPreferences.setBatchRestSeconds(context, restSeconds)
+                                        },
+                                        valueRange = 0f..120f,
+                                        steps = 23,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
                                 }
                                 HorizontalDivider(
                                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -3151,36 +3178,8 @@ suspend fun extractNpuModel(
             }
 
             try {
-                ZipInputStream(countingStream.buffered()).use { zipInputStream ->
-                    var zipEntry = zipInputStream.nextEntry
-
-                    while (zipEntry != null) {
-                        if (!zipEntry.isDirectory) {
-                            val fileName = zipEntry.name.substringAfterLast('/')
-
-                            if (fileName.isNotEmpty() &&
-                                !fileName.startsWith(".") &&
-                                !fileName.startsWith("__MACOSX")
-                            ) {
-                                val outputFile = File(modelDir, fileName)
-
-                                BufferedOutputStream(outputFile.outputStream()).use { outputStream ->
-                                    val tracking = object : OutputStream() {
-                                        override fun write(b: Int) {
-                                            outputStream.write(b)
-                                            extractedBytesAtomic.incrementAndGet()
-                                        }
-                                        override fun write(b: ByteArray, off: Int, len: Int) {
-                                            outputStream.write(b, off, len)
-                                            extractedBytesAtomic.addAndGet(len.toLong())
-                                        }
-                                    }
-                                    zipInputStream.copyTo(tracking)
-                                }
-                            }
-                        }
-                        zipEntry = zipInputStream.nextEntry
-                    }
+                extractFlatZip(countingStream, modelDir) { bytes ->
+                    extractedBytesAtomic.addAndGet(bytes)
                 }
             } finally {
                 progressJob.cancel()
@@ -3541,135 +3540,18 @@ suspend fun convertCustomModel(
             onProgress(context.getString(R.string.copying_base_files))
         }
 
-        fun copyAssetsRecursively(assetPath: String, targetDir: File) {
-            val assetManager = context.assets
-            val assets = assetManager.list(assetPath) ?: emptyArray()
-
-            if (assets.isEmpty()) {
-                try {
-                    val assetInputStream = assetManager.open(assetPath)
-                    val fileName = assetPath.substringAfterLast("/")
-                    val targetFile = File(targetDir, fileName)
-
-                    assetInputStream.use { input ->
-                        targetFile.outputStream().use { output ->
-                            input.copyTo(output)
-                        }
-                    }
-                } catch (e: Exception) {
-                    Log.w("ModelConvert", "Could not copy asset: $assetPath", e)
-                }
-            } else {
-                for (asset in assets) {
-                    val subAssetPath = "$assetPath/$asset"
-                    val subAssets = assetManager.list(subAssetPath) ?: emptyArray()
-
-                    if (subAssets.isEmpty()) {
-                        try {
-                            val assetInputStream = assetManager.open(subAssetPath)
-                            val targetFile = File(targetDir, asset)
-
-                            assetInputStream.use { input ->
-                                targetFile.outputStream().use { output ->
-                                    input.copyTo(output)
-                                }
-                            }
-                        } catch (e: Exception) {
-                            Log.w(
-                                "ModelConvert",
-                                "Could not copy file: $subAssetPath",
-                                e,
-                            )
-                        }
-                    } else {
-                        val subTargetDir = File(targetDir, asset)
-                        subTargetDir.mkdirs()
-                        copyAssetsRecursively(subAssetPath, subTargetDir)
-                    }
-                }
-            }
-        }
-
-        copyAssetsRecursively("cvtbase", modelDir)
+        copyConversionBase(context, modelDir)
 
         withContext(Dispatchers.Main) {
             onProgress(context.getString(R.string.converting_model))
         }
 
-        val nativeDir = context.applicationInfo.nativeLibraryDir
-        val executableFile = File(nativeDir, "libstable_diffusion_core.so")
-
-        if (!executableFile.exists()) {
-            throw Exception("Executable not found: ${executableFile.absolutePath}")
-        }
-
-        var command = listOf(
-            executableFile.absolutePath,
-            "--convert",
-            modelDir.absolutePath,
-        )
-        val clipSourceFile =
-            File(modelDir, if (clipSkip == 2) "clip_skip_2.mnn" else "clip_skip_1.mnn")
-        val clipTargetFile = File(modelDir, "clip_v2.mnn")
-        clipSourceFile.copyTo(clipTargetFile, overwrite = true)
-        if (clipSkip == 2) {
-            command += listOf("--clip_skip_2")
-        }
-        val env = mutableMapOf<String, String>()
-        val systemLibPaths = listOf(
-            nativeDir,
-            "/system/lib64",
-            "/vendor/lib64",
-            "/vendor/lib64/egl",
-        ).joinToString(":")
-
-        env["LD_LIBRARY_PATH"] = systemLibPaths
-        env["DSP_LIBRARY_PATH"] = nativeDir
-
-        val processBuilder = ProcessBuilder(command).apply {
-            directory(File(nativeDir))
-            redirectErrorStream(true)
-            environment().putAll(env)
-        }
-
-        val process = processBuilder.start()
-
-        process.inputStream.bufferedReader().use { reader ->
-            var line: String?
-            while (reader.readLine().also { line = it } != null) {
-                Log.i("ModelConvert", "Convert: $line")
-                withContext(Dispatchers.Main) {
-                    onProgress(context.getString(R.string.converting_with_line, line.orEmpty()))
-                }
+        val converted = convertSd15Model(context, modelDir, clipSkip, loraFiles.size) { line ->
+            withContext(Dispatchers.Main) {
+                onProgress(context.getString(R.string.converting_with_line, line))
             }
         }
-
-        val exitCode = process.waitFor()
-        Log.i("ModelConvert", "Conversion process exited with code: $exitCode")
-
-        val finishedFile = File(modelDir, "finished")
-        if (finishedFile.exists()) {
-            modelFile.delete()
-            val clipSkip1File = File(modelDir, "clip_skip_1.mnn")
-            if (clipSkip1File.exists()) {
-                clipSkip1File.delete()
-            }
-            val clipSkip2File = File(modelDir, "clip_skip_2.mnn")
-            if (clipSkip2File.exists()) {
-                clipSkip2File.delete()
-            }
-
-            loraFiles.forEachIndexed { index, _ ->
-                val loraFile = File(modelDir, "lora.${index + 1}.safetensors")
-                val loraWeightFile = File(modelDir, "lora.${index + 1}.weight")
-                if (loraFile.exists()) {
-                    loraFile.delete()
-                }
-                if (loraWeightFile.exists()) {
-                    loraWeightFile.delete()
-                }
-            }
-
+        if (converted) {
             withContext(Dispatchers.Main) {
                 onSuccess()
             }

@@ -8,12 +8,16 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.xororz.localdream.data.DarkModePreference
 import io.github.xororz.localdream.data.ThemePreferences
 import io.github.xororz.localdream.data.ThemeState
@@ -23,7 +27,11 @@ import io.github.xororz.localdream.data.ThemeState
  * via [LocalThemeController] so settings UIs can read and mutate without
  * threading state down through every screen.
  */
-class ThemeController(initial: ThemeState, private val onPersist: (ThemeState) -> Unit) {
+class ThemeController(
+    initial: ThemeState,
+    private val readStored: () -> ThemeState,
+    private val onPersist: (ThemeState) -> Unit,
+) {
     var state: ThemeState by mutableStateOf(initial)
         private set
 
@@ -33,6 +41,11 @@ class ThemeController(initial: ThemeState, private val onPersist: (ThemeState) -
             state = next
             onPersist(next)
         }
+    }
+
+    /** Picks up preferences changed elsewhere, such as from the web settings page. */
+    fun reload() {
+        state = readStored()
     }
 }
 
@@ -44,7 +57,17 @@ val LocalThemeController = compositionLocalOf<ThemeController> {
 fun rememberThemeController(): ThemeController {
     val context = LocalContext.current
     val prefs = remember { ThemePreferences(context) }
-    return remember { ThemeController(prefs.read(), prefs::write) }
+    val controller = remember { ThemeController(prefs.read(), prefs::read, prefs::write) }
+    // The web settings page can change these while no activity is resumed.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(controller, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) controller.reload()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    return controller
 }
 
 private inline val ThemeState.systemFollowsDark: Boolean

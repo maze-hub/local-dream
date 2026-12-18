@@ -16,6 +16,7 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -104,39 +105,77 @@ class HistoryManager(private val context: Context) {
                 }
             }
 
-            val relativePath = "history/$modelId/$timestamp.$ext"
-            val entity = HistoryEntity(
-                modelId = modelId,
-                timestamp = timestamp,
-                imagePath = relativePath,
-                width = params.width,
-                height = params.height,
-                mode = mode.name,
-                denoiseStrength = if (mode == GenerationMode.IMG2IMG ||
-                    mode == GenerationMode.INPAINT ||
-                    mode == GenerationMode.ULTRAFIX
-                ) {
-                    params.denoiseStrength
-                } else {
-                    null
-                },
-                upscalerId = upscalerId,
-                steps = params.steps,
-                cfg = params.cfg,
-                seed = params.seed,
-                prompt = params.prompt,
-                negativePrompt = params.negativePrompt,
-                generationTime = params.generationTime,
-                scheduler = params.scheduler,
-                runOnCpu = params.runOnCpu,
-                useOpenCL = params.useOpenCL,
-            )
-            val id = dao.insert(entity)
-            HistoryItem.fromEntity(filesDir, entity.copy(id = id))
+            insertRow(modelId, timestamp, "$timestamp.$ext", params, mode, upscalerId)
         } catch (e: Exception) {
             Log.e("HistoryManager", "Failed to save image", e)
             null
         }
+    }
+
+    /**
+     * Stores a result the backend already encoded (PNG, or JPEG for UltraFix
+     * sizes), written the way [saveGeneratedImage] would have, without decoding
+     * and compressing it again. Used by the batch queue, which receives the
+     * encoded image rather than a bitmap; [params] carries the result's size.
+     */
+    suspend fun saveEncodedImage(
+        modelId: String,
+        imageBytes: ByteArray,
+        isJpeg: Boolean,
+        params: GenerationParameters,
+        mode: GenerationMode,
+    ): HistoryItem? = withContext(Dispatchers.IO) {
+        try {
+            val historyDir = getHistoryDir(modelId)
+            val ext = if (isJpeg) "jpg" else "png"
+            // Queue jobs finish back to back; never overwrite an image that
+            // happens to carry the same millisecond.
+            val timestamp = generateSequence(System.currentTimeMillis()) { it + 1 }
+                .first { !File(historyDir, "$it.$ext").exists() }
+            FileOutputStream(File(historyDir, "$timestamp.$ext")).use { it.write(imageBytes) }
+            insertRow(modelId, timestamp, "$timestamp.$ext", params, mode, null)
+        } catch (e: Exception) {
+            Log.e("HistoryManager", "Failed to save image", e)
+            null
+        }
+    }
+
+    private suspend fun insertRow(
+        modelId: String,
+        timestamp: Long,
+        fileName: String,
+        params: GenerationParameters,
+        mode: GenerationMode,
+        upscalerId: String?,
+    ): HistoryItem {
+        val entity = HistoryEntity(
+            modelId = modelId,
+            timestamp = timestamp,
+            imagePath = "history/$modelId/$fileName",
+            width = params.width,
+            height = params.height,
+            mode = mode.name,
+            denoiseStrength = if (mode == GenerationMode.IMG2IMG ||
+                mode == GenerationMode.INPAINT ||
+                mode == GenerationMode.ULTRAFIX
+            ) {
+                params.denoiseStrength
+            } else {
+                null
+            },
+            upscalerId = upscalerId,
+            steps = params.steps,
+            cfg = params.cfg,
+            seed = params.seed,
+            prompt = params.prompt,
+            negativePrompt = params.negativePrompt,
+            generationTime = params.generationTime,
+            scheduler = params.scheduler,
+            runOnCpu = params.runOnCpu,
+            useOpenCL = params.useOpenCL,
+        )
+        val id = dao.insert(entity)
+        return HistoryItem.fromEntity(filesDir, entity.copy(id = id))
     }
 
     suspend fun setFavorite(id: Long, favorite: Boolean): Boolean = withContext(Dispatchers.IO) {
@@ -172,6 +211,26 @@ class HistoryManager(private val context: Context) {
     ).flow.map { data -> data.map { HistoryItem.fromEntity(filesDir, it) } }
 
     fun observeCount(filter: HistoryFilter): Flow<Int> = dao.queryCount(filter.toCountQuery())
+
+    suspend fun count(filter: HistoryFilter): Int = withContext(Dispatchers.IO) {
+        try {
+            dao.queryCount(filter.toCountQuery()).first()
+        } catch (e: Exception) {
+            Log.e("HistoryManager", "Failed to count history", e)
+            0
+        }
+    }
+
+    // One window of the full list, in display order. Backs the web history page.
+    suspend fun page(filter: HistoryFilter, limit: Int, offset: Int): List<HistoryItem> = withContext(Dispatchers.IO) {
+        try {
+            dao.queryOnce(filter.toPageQuery(limit, offset))
+                .map { HistoryItem.fromEntity(filesDir, it) }
+        } catch (e: Exception) {
+            Log.e("HistoryManager", "Failed to load history page", e)
+            emptyList()
+        }
+    }
 
     // Newest matches first, capped. Backs the result-page thumbnail strip.
     fun observeRecent(filter: HistoryFilter, limit: Int): Flow<List<HistoryItem>> = dao.query(filter.toRecentQuery(limit)).map { entities ->

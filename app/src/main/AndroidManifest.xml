@@ -42,10 +42,14 @@
         android:theme="@style/Theme.LocalDream"
         tools:targetApi="33">
 
+        <!-- singleTask: while the web black screen covers this activity, the
+             launcher icon and the notification must bring that screen back
+             instead of stacking a second main screen on top of it. -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode"
             android:exported="true"
+            android:launchMode="singleTask"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.LocalDream"
             android:windowSoftInputMode="adjustResize">
@@ -54,6 +58,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".WebBlackScreenActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.LocalDream" />
 
         <service
             android:name=".service.BackendService"
@@ -81,6 +92,12 @@
 
         <service
             android:name=".service.RemoteHostService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name=".service.WebAccessService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="dataSync" />

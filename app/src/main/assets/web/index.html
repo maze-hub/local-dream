@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0b0e13" id="themeColorMeta">
+  <title>LocalDream · 局域网创作台</title>
+  <script>
+    // Applied before the first paint, so the page never flashes in the other theme.
+    (function () {
+      try {
+        var saved = window.localStorage.getItem('localdream-theme');
+        var theme = saved === 'light' || saved === 'dark'
+          ? saved
+          : (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (error) { /* Storage is unavailable: keep the default theme. */ }
+    })();
+  </script>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/manage.css">
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3c.6 4.9 3.1 7.4 8 8-4.9.6-7.4 3.1-8 8-.6-4.9-3.1-7.4-8-8 4.9-.6 7.4-3.1 8-8Z"/><path d="M19 2v4M21 4h-4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.5 3 7.8 7.5 9.5 4.5-1.7 7.5-5 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5"/><path d="M19 12a7 7 0 1 0-2 5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 17 5-4 3 2 3-3 5 5"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 20h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M5 20h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 9-12h-7l1-8Z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3-1-6Z"/><path d="M12 15v6"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13 7 4 4"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8.5 12 3l9 5.5v7L12 21l-9-5.5v-7Z"/><path d="M3 8.5 12 14l9-5.5M12 14v7"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4M12 17h.01"/></symbol>
+  </svg>
+
+  <header class="shell topbar">
+    <div class="brand">
+      <div class="brand-mark"><svg class="icon"><use href="#i-spark"/></svg></div>
+      <div><div class="brand-name">LocalDream</div><div class="brand-sub">LAN Studio</div></div>
+    </div>
+    <nav class="tabs" id="viewTabs" aria-label="页面">
+      <button class="tab" type="button" data-view="create" aria-current="page">创作</button>
+      <button class="tab" type="button" data-view="models">模型</button>
+      <button class="tab" type="button" data-view="history">历史</button>
+      <button class="tab" type="button" data-view="settings">设置</button>
+    </nav>
+    <div class="top-actions">
+      <span id="miniStatus" class="mini-status"></span>
+      <div id="activity" class="activity" role="status" hidden><span class="spinner"></span><span id="activityText" class="activity-text"></span></div>
+      <div id="connection" class="connection" title="设备状态每 2 秒自动刷新"><span class="connection-dot"></span><span id="connectionText" class="connection-text">正在连接</span></div>
+      <button id="refreshDevice" class="button small icon-only" type="button" title="立即刷新设备状态" aria-label="刷新设备状态"><svg class="icon"><use href="#i-refresh"/></svg></button>
+      <button id="themeToggle" class="button small icon-only" type="button" title="切换深色 / 浅色主题" aria-label="切换主题"><svg class="icon icon-sun"><use href="#i-sun"/></svg><svg class="icon icon-moon"><use href="#i-moon"/></svg></button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- ===================== Create ===================== -->
+    <section id="createView" class="view" data-view-pane="create">
+      <section class="hero">
+        <div>
+          <p class="eyebrow">ON-DEVICE AI · LOCAL FIRST</p>
+          <h1>灵感留在本地，<br>创作发生在掌心。</h1>
+          <p class="hero-copy">通过浏览器调用 Android 设备上的 LocalDream 模型。图像与参数仅在当前局域网连接中传输，无需云端服务。</p>
+        </div>
+        <aside class="lan-note">
+          <svg class="icon"><use href="#i-shield"/></svg>
+          <div><strong>仅在可信局域网中使用</strong>请确认已获设备所有者授权。不要将服务端口暴露到公网或不可信网络。</div>
+        </aside>
+      </section>
+
+      <div class="workspace">
+        <div class="main-column">
+          <section class="card" aria-labelledby="createTitle">
+            <div class="card-head">
+              <div class="card-title-wrap"><span class="step-number">01</span><div><h2 id="createTitle">图像创作</h2><p class="card-description">选择设备上已安装的模型，调整参数并开始生成。</p></div></div>
+              <button id="reloadCatalog" class="button small icon-only" type="button" title="重新读取模型目录"><svg class="icon"><use href="#i-refresh"/></svg></button>
+            </div>
+            <div class="card-body">
+              <div id="catalogLoading" class="empty-state"><span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span>正在读取模型目录…</div>
+              <form id="generationForm" hidden>
+                <div class="field">
+                  <div class="field-head"><label for="modelSelect">生成模型</label><span class="field-hint">来自设备 /models</span></div>
+                  <select id="modelSelect" class="select"></select>
+                  <p id="modelDescription" class="model-description"></p>
+                  <div id="modelBadges" class="badges"></div>
+                  <div class="button-row model-actions">
+                    <button id="loadModel" class="button small primary" type="button"><svg class="icon"><use href="#i-zap"/></svg>加载模型</button>
+                    <button id="stopBackend" class="button small danger" type="button"><svg class="icon"><use href="#i-stop"/></svg>停止后端</button>
+                  </div>
+                  <p id="modelStatus" class="inline-status" role="status"></p>
+                </div>
+
+                <div class="section-divider"></div>
+                <p class="section-label">画面与提示词</p>
+                <div class="form-grid">
+                  <div id="resolutionPresetField" class="field full">
+                    <div class="field-head"><label for="resolutionSelect">分辨率</label><span class="field-hint">模型支持的预设</span></div>
+                    <select id="resolutionSelect" class="select"></select>
+                  </div>
+                  <div id="resolutionCustomFields" class="field full" hidden>
+                    <div class="three-col">
+                      <div><div class="field-head"><label for="widthInput">宽度</label></div><input id="widthInput" class="input" type="number" min="64" max="2048" step="64" value="512" required></div>
+                      <div><div class="field-head"><label for="heightInput">高度</label></div><input id="heightInput" class="input" type="number" min="64" max="2048" step="64" value="512" required></div>
+                      <div><div class="field-head"><label for="aspectRatio">宽高比（可选）</label></div><select id="aspectRatio" class="select"><option value="">不指定</option><option value="1:1">1:1 · 方形</option><option value="4:3">4:3 · 横向</option><option value="3:4">3:4 · 纵向</option><option value="3:2">3:2 · 横向</option><option value="2:3">2:3 · 纵向</option><option value="16:9">16:9 · 宽屏</option><option value="9:16">9:16 · 竖屏</option></select></div>
+                    </div>
+                  </div>
+                  <div id="aspectPresetField" class="field full" hidden><div class="field-head"><label for="aspectRatioPreset">宽高比（可选）</label></div><select id="aspectRatioPreset" class="select"><option value="">不指定</option><option value="1:1">1:1 · 方形</option><option value="4:3">4:3 · 横向</option><option value="3:4">3:4 · 纵向</option><option value="3:2">3:2 · 横向</option><option value="2:3">2:3 · 纵向</option><option value="16:9">16:9 · 宽屏</option><option value="9:16">9:16 · 竖屏</option></select></div>
+                  <div class="field full">
+                    <div class="field-head"><label for="promptInput">正向提示词</label><button id="tokenizeButton" class="button ghost small" type="button">计算 Token</button></div>
+                    <textarea id="promptInput" class="textarea" placeholder="描述画面主体、环境、光线与风格…" required></textarea>
+                    <p id="tokenStatus" class="inline-status" aria-live="polite">Token 数量将在模型就绪后可计算。</p>
+                  </div>
+                  <div class="field full"><div class="field-head"><label for="negativePromptInput">负向提示词</label><span class="field-hint">希望避免的内容</span></div><textarea id="negativePromptInput" class="textarea negative" placeholder="低质量、模糊、畸变…"></textarea></div>
+                </div>
+
+                <div class="section-divider"></div>
+                <p class="section-label">采样参数</p>
+                <div class="three-col">
+                  <div class="field"><div class="field-head"><label for="stepsInput">采样步数</label></div><input id="stepsInput" class="input" type="number" min="1" max="200" step="1" value="20" required></div>
+                  <div class="field"><div class="field-head"><label for="cfgInput">CFG 强度</label></div><input id="cfgInput" class="input" type="number" min="0" max="30" step="0.1" value="7" required></div>
+                  <div class="field"><div class="field-head"><label for="schedulerSelect">调度器</label></div><select id="schedulerSelect" class="select"><option value="dpm">DPM++ 2M</option><option value="dpm_karras">DPM++ 2M Karras</option><option value="dpm_sde">DPM++ SDE</option><option value="dpm_sde_karras">DPM++ SDE Karras</option><option value="euler">Euler</option><option value="euler_karras">Euler Karras</option><option value="euler_a">Euler A</option><option value="euler_a_karras">Euler A Karras</option><option value="lcm">LCM</option></select></div>
+                  <div class="field"><div class="field-head"><label for="seedInput">随机种子</label><span class="field-hint">留空为随机</span></div><input id="seedInput" class="input" type="number" min="0" max="4294967295" step="1" placeholder="随机"></div>
+                  <div class="field"><div class="field-head"><label for="runtimeSelect">运行时</label><span class="field-hint">仅 CPU 模型</span></div><select id="runtimeSelect" class="select"><option value="cpu">CPU</option><option value="opencl">GPU（OpenCL）</option></select></div>
+                  <div class="field" id="denoiseField" style="grid-column:span 2"><div class="field-head"><label for="denoiseRange">去噪强度</label><span id="denoiseHint" class="field-hint">图生图 / 局部重绘</span></div><div class="range-row"><input id="denoiseRange" type="range" min="0" max="1" step="0.01" value="0.75"><input id="denoiseInput" class="input" type="number" min="0" max="1" step="0.01" value="0.75" required></div></div>
+                </div>
+
+                <div id="img2imgSection">
+                  <div class="section-divider"></div>
+                  <p class="section-label">图像条件（均为可选）</p>
+                  <div class="three-col">
+                    <div class="field">
+                      <span class="label" style="margin-bottom:7px">基础图片</span>
+                      <div class="file-box"><input id="baseImageInput" class="file-input" type="file" accept="image/png,image/jpeg"><label class="file-label" for="baseImageInput"><span class="file-icon"><svg class="icon"><use href="#i-image"/></svg></span><span class="file-copy"><span class="file-title">选择 PNG / JPEG</span><span id="baseImageSubtitle" class="file-subtitle">用于图生图</span></span></label></div>
+                      <div id="baseImageSelected" class="selected-file" hidden><img id="baseImageThumb" alt="基础图片预览"><span id="baseImageName" class="selected-file-name"></span><button id="clearBaseImage" class="button ghost small icon-only" type="button" title="移除基础图片"><svg class="icon"><use href="#i-x"/></svg></button></div>
+                    </div>
+                    <div class="field">
+                      <span class="label" style="margin-bottom:7px">遮罩图片</span>
+                      <div class="file-box"><input id="maskImageInput" class="file-input" type="file" accept="image/png,image/jpeg"><label class="file-label" for="maskImageInput"><span class="file-icon"><svg class="icon"><use href="#i-image"/></svg></span><span class="file-copy"><span class="file-title">选择遮罩</span><span id="maskImageSubtitle" class="file-subtitle">PNG / JPEG</span></span></label></div>
+                      <div id="maskImageSelected" class="selected-file" hidden><img id="maskImageThumb" alt="遮罩图片预览"><span id="maskImageName" class="selected-file-name"></span><button id="clearMaskImage" class="button ghost small icon-only" type="button" title="移除遮罩"><svg class="icon"><use href="#i-x"/></svg></button></div>
+                    </div>
+                    <div class="field">
+                      <span class="label" style="margin-bottom:7px">参考图片</span>
+                      <div class="file-box"><input id="referenceImagesInput" class="file-input" type="file" accept="image/png,image/jpeg" multiple><label class="file-label" for="referenceImagesInput"><span class="file-icon"><svg class="icon"><use href="#i-upload"/></svg></span><span class="file-copy"><span class="file-title">添加多张图片</span><span id="referenceImagesSubtitle" class="file-subtitle">可重复选择</span></span></label></div>
+                    </div>
+                  </div>
+                  <div id="referenceList" class="reference-list"></div>
+                </div>
+
+                <div class="generate-actions">
+                  <button id="generateButton" class="button primary generate-button" type="submit"><svg class="icon"><use href="#i-spark"/></svg>开始生成</button>
+                </div>
+              </form>
+              <div id="catalogEmpty" class="empty-state" hidden></div>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="queueTitle">
+            <div class="card-head">
+              <div class="card-title-wrap"><span class="step-number">02</span><div><h2 id="queueTitle">批量队列</h2><p class="card-description">一次提交多个任务，由设备依次执行并保存到历史；关闭网页后队列仍会继续。</p></div></div>
+            </div>
+            <div class="card-body">
+              <div id="queueComposer" class="queue-composer" hidden>
+                <div class="form-grid">
+                  <div class="field">
+                    <div class="field-head"><label for="repeatCount">重复次数</label><span class="field-hint">用当前参数与基础图片重复生成</span></div>
+                    <div class="input-with-action"><input id="repeatCount" class="input" type="number" min="1" max="100" step="1" value="4" aria-label="重复次数"><button id="addRepeat" class="button small" type="button"><svg class="icon"><use href="#i-plus"/></svg>加入队列</button></div>
+                  </div>
+                  <div class="field">
+                    <div class="field-head"><span class="label">一组图片</span><span class="field-hint">每张图片一个任务，共用同一提示词</span></div>
+                    <div class="file-box"><input id="batchImagesInput" class="file-input" type="file" accept="image/png,image/jpeg" multiple><label class="file-label" for="batchImagesInput"><span class="file-icon"><svg class="icon"><use href="#i-upload"/></svg></span><span class="file-copy"><span class="file-title">选择多张图片</span><span class="file-subtitle">逐张图生图或修图</span></span></label></div>
+                  </div>
+                  <div class="field full">
+                    <div class="field-head"><label for="restSeconds">任务间隔（秒）</label><span class="field-hint">每完成一个任务后休息，用于降温；0 表示不休息</span></div>
+                    <input id="restSeconds" class="input" type="number" min="0" max="3600" step="1" value="0">
+                  </div>
+                  <div class="field full" id="ultrafixField" hidden>
+                    <label class="check-field"><input id="ultrafixToggle" type="checkbox"><span>使用 UltraFix 分块精修<span class="field-hint">对每张图片做整图细节修复，耗时较长；提示词、CFG 与采样器取自上方。</span></span></label>
+                    <div class="sub-fields" id="ultrafixFields" hidden>
+                      <div><div class="field-head"><label for="ultrafixSteps">总步数</label></div><input id="ultrafixSteps" class="input" type="number" min="1" max="20" step="1" value="10"></div>
+                      <div><div class="field-head"><label for="ultrafixDenoise">去噪步数</label></div><input id="ultrafixDenoise" class="input" type="number" min="1" max="10" step="1" value="4"></div>
+                      <div><div class="field-head"><label for="ultrafixPrompt">精修提示词</label></div><input id="ultrafixPrompt" class="input" type="text" value="masterpiece, best quality, 4k resolution"></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="queue-actions">
+                  <button id="startQueue" class="button primary" type="button"><svg class="icon"><use href="#i-play"/></svg>开始批量生成</button>
+                  <button id="clearDraft" class="button ghost" type="button"><svg class="icon"><use href="#i-trash"/></svg>清空待提交</button>
+                  <span id="draftCount" class="inline-status" role="status"></span>
+                </div>
+                <div id="draftList" class="job-list"></div>
+              </div>
+
+              <div id="queueRunPanel" class="queue-run" hidden>
+                <div class="queue-run-head">
+                  <div class="queue-run-title"><span id="queueStatePill" class="state-pill">运行中</span><strong id="queueSummary"></strong><span id="queueRestText"></span></div>
+                  <div class="button-row">
+                    <button id="queuePause" class="button small" type="button" data-allow-busy><svg class="icon"><use href="#i-pause"/></svg>暂停</button>
+                    <button id="queueResume" class="button small primary" type="button" data-allow-busy hidden><svg class="icon"><use href="#i-play"/></svg>继续</button>
+                    <button id="queueSkipRest" class="button small" type="button" data-allow-busy hidden>跳过休息</button>
+                    <button id="queueCancel" class="button small danger" type="button" data-allow-busy><svg class="icon"><use href="#i-stop"/></svg>取消队列</button>
+                    <button id="queueRetry" class="button small" type="button" data-allow-busy hidden><svg class="icon"><use href="#i-refresh"/></svg>重试未完成任务</button>
+                  </div>
+                </div>
+                <p id="queueMessage" class="callout error" role="alert" hidden></p>
+                <div class="progress-meta"><span id="queueStatus" role="status"></span><span id="queuePercent">0%</span></div>
+                <div id="queueProgressTrack" class="progress-track"><div id="queueProgressBar" class="progress-bar"></div></div>
+                <div class="queue-run-body">
+                  <div class="output-frame">
+                    <div id="queuePlaceholder" class="output-placeholder"><svg class="icon"><use href="#i-image"/></svg><div>生成过程中的预览与最终图像会显示在这里</div></div>
+                    <img id="queuePreview" alt="生成结果" hidden>
+                  </div>
+                  <div id="queueResults" class="result-strip"></div>
+                </div>
+                <div id="queueJobList" class="job-list"></div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <aside class="side-column">
+          <section class="card" aria-labelledby="deviceTitle">
+            <div class="card-head device-head"><div class="card-title-wrap"><span class="step-number">03</span><div><h2 id="deviceTitle">设备状态</h2><p class="card-description">每 2 秒自动更新</p></div></div><span id="deviceTimestamp" class="refresh-time">尚未更新</span></div>
+            <div class="card-body">
+              <div class="device-identity"><div id="deviceName" class="device-name">正在读取设备…</div><div id="deviceSoc" class="device-soc">SoC —</div></div>
+              <div class="metrics">
+                <div class="metric wide"><div class="metric-top"><span>内存 RAM</span><span id="ramPercent">—</span></div><div id="ramValue" class="metric-value small">—</div><div id="ramDetail" class="metric-detail">等待设备数据</div><div class="metric-track"><div id="ramBar" class="metric-fill"></div></div></div>
+                <div class="metric"><div class="metric-top"><span>CPU 使用率</span></div><div id="cpuUsage" class="metric-value">—</div><div class="metric-detail">不可用时不估算</div><div class="metric-track"><div id="cpuBar" class="metric-fill violet"></div></div></div>
+                <div class="metric"><div class="metric-top"><span>CPU 温度</span></div><div id="cpuTemp" class="metric-value">—</div><div class="metric-detail">传感器数据</div></div>
+                <div class="metric"><div class="metric-top"><span>电池温度</span></div><div id="batteryTemp" class="metric-value">—</div><div class="metric-detail">设备传感器</div></div>
+                <div class="metric"><div class="metric-top"><span>NPU</span></div><div id="npuState" class="metric-value small">—</div><div id="npuDetail" class="metric-detail">不显示虚构利用率</div></div>
+                <div class="metric wide"><div class="metric-top"><span>生成后端</span><span id="backendState" class="state-pill">未知</span></div><div id="backendModel" class="metric-value small">—</div><div id="backendDetail" class="metric-detail">尚未收到状态</div></div>
+              </div>
+              <p id="deviceError" class="inline-status error" role="alert" hidden></p>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="upscaleTitle">
+            <div class="card-head"><div class="card-title-wrap"><span class="step-number">04</span><div><h2 id="upscaleTitle">独立图像放大</h2><p class="card-description">原始 RGB 上传，JPEG 结果返回</p></div></div></div>
+            <div class="card-body">
+              <div class="field"><div class="field-head"><label for="upscalerSelect">放大模型</label></div><select id="upscalerSelect" class="select"><option value="">正在读取…</option></select></div>
+              <div class="field" style="margin-top:14px"><span class="label" style="margin-bottom:7px">待放大图片</span><div class="file-box"><input id="upscaleInput" class="file-input" type="file" accept="image/png,image/jpeg"><label class="file-label" for="upscaleInput"><span class="file-icon"><svg class="icon"><use href="#i-upload"/></svg></span><span class="file-copy"><span class="file-title">选择 PNG / JPEG</span><span id="upscaleFileSubtitle" class="file-subtitle">在浏览器中解码为 RGB</span></span></label></div></div>
+              <div class="upscale-preview">
+                <div class="upscale-image-wrap"><div id="upscaleSourceLabel" class="upscale-image-label">原图</div><div class="upscale-image-box"><img id="upscaleSource" alt="待放大原图" hidden><span id="upscaleSourcePlaceholder">尚未选择图片</span></div></div>
+                <div class="upscale-image-wrap"><div class="upscale-image-label">放大结果</div><div class="upscale-image-box"><img id="upscaleResult" alt="放大结果" hidden><span id="upscaleResultPlaceholder">结果将在这里显示</span></div></div>
+              </div>
+              <div class="upscale-actions"><button id="upscaleButton" class="button primary" type="button"><svg class="icon"><use href="#i-zap"/></svg>开始放大</button><button id="cancelUpscale" class="button danger" type="button" data-allow-busy hidden><svg class="icon"><use href="#i-x"/></svg>取消请求</button></div>
+              <a id="downloadUpscale" class="button small download-upscale" download hidden><svg class="icon"><use href="#i-download"/></svg>下载放大结果</a>
+              <p id="upscaleStatus" class="inline-status" role="status">放大时会自动切换到设备放大后端。</p>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <footer class="footer"><span>LocalDream LAN Studio · 无外部资源，所有计算由所连接设备完成。</span><span>队列由设备执行并保存到历史；需要结束后端进程时，请使用“停止后端”。</span></footer>
+    </section>
+
+    <!-- ===================== Models ===================== -->
+    <section class="view" data-view-pane="models" hidden>
+      <div class="view-head">
+        <div><p class="eyebrow">MODELS &amp; STORAGE</p><h1>模型管理</h1><p>下载、导入、重命名和删除设备上的模型与放大模型，管理 Embedding 和模型文件。</p></div>
+        <div class="button-row"><button id="modelsRefresh" class="button small" type="button"><svg class="icon"><use href="#i-refresh"/></svg>刷新</button></div>
+      </div>
+      <div id="modelsContent" class="stack"><div class="empty-state"><span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span>正在读取模型目录…</div></div>
+    </section>
+
+    <!-- ===================== History ===================== -->
+    <section class="view" data-view-pane="history" hidden>
+      <div class="view-head">
+        <div><p class="eyebrow">LIBRARY</p><h1>历史记录</h1><p>设备上保存的全部生成结果，包括从手机和网页端生成的图片。</p></div>
+        <div class="button-row">
+          <button id="historyRefresh" class="button small" type="button"><svg class="icon"><use href="#i-refresh"/></svg>刷新</button>
+          <button id="historySelectToggle" class="button small" type="button">多选</button>
+          <a id="historyBackupAll" class="button small" href="/api/history/backup" download><svg class="icon"><use href="#i-download"/></svg>导出全部</a>
+          <a id="historyBackupFav" class="button small" href="/api/history/backup?favorites=1" download><svg class="icon"><use href="#i-star"/></svg>导出收藏</a>
+          <button id="historyImportBackup" class="button small" type="button"><svg class="icon"><use href="#i-upload"/></svg>导入备份</button>
+          <input id="historyImportInput" class="file-input" type="file" accept="application/zip,.zip">
+        </div>
+      </div>
+      <div class="toolbar">
+        <select id="historyModel" class="select grow" aria-label="按模型筛选"><option value="">全部模型</option></select>
+        <select id="historyMode" class="select" aria-label="按模式筛选"><option value="">全部模式</option><option value="TXT2IMG">文生图</option><option value="IMG2IMG">图生图</option><option value="INPAINT">局部重绘</option><option value="EDIT">参考编辑</option><option value="ULTRAFIX">UltraFix</option></select>
+        <button id="historyFavOnly" class="button small" type="button" aria-pressed="false"><svg class="icon"><use href="#i-star"/></svg>只看收藏</button>
+        <select id="historySort" class="select" aria-label="排序"><option value="desc">最新优先</option><option value="asc">最旧优先</option></select>
+        <input id="historySearch" class="input grow" type="search" placeholder="搜索提示词…" aria-label="搜索提示词">
+        <span id="historyCount" class="field-hint"></span>
+      </div>
+      <div id="historySelectionBar" class="callout" hidden></div>
+      <div id="historyGrid" class="history-grid"></div>
+      <div id="historyMore" class="empty-state" hidden></div>
+    </section>
+
+    <!-- ===================== Settings ===================== -->
+    <section class="view" data-view-pane="settings" hidden>
+      <div class="view-head">
+        <div><p class="eyebrow">PREFERENCES</p><h1>设置</h1><p>与应用内“设置”页相同的选项。修改后点击保存，立即写入设备。</p></div>
+        <div class="button-row">
+          <button id="settingsReload" class="button small" type="button"><svg class="icon"><use href="#i-refresh"/></svg>重新读取</button>
+          <button id="settingsSave" class="button primary" type="button">保存修改</button>
+        </div>
+      </div>
+      <div id="settingsContent" class="settings-grid"><div class="empty-state span-2"><span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span>正在读取设置…</div></div>
+    </section>
+  </main>
+
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="false"></div>
+  <div id="modalRoot"></div>
+  <canvas id="rgbCanvas" hidden></canvas>
+
+  <script src="/core.js"></script>
+  <script src="/app.js"></script>
+  <script src="/batch.js"></script>
+  <script src="/models.js"></script>
+  <script src="/history.js"></script>
+  <script src="/settings.js"></script>
+  <script src="/main.js"></script>
+</body>
+</html>

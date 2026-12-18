@@ -76,6 +76,7 @@ class BackendService : Service() {
 
         const val ACTION_STOP = "io.github.xororz.localdream.STOP_GENERATION"
         const val ACTION_RESTART = "io.github.xororz.localdream.RESTART_BACKEND"
+        const val ACTION_RECONFIGURE = "io.github.xororz.localdream.RECONFIGURE_BACKEND"
 
         // Brings the service up as a foreground service without touching any
         // backend process. Sent when host mode starts (while the app is still
@@ -198,6 +199,14 @@ class BackendService : Service() {
         when (intent?.action) {
             ACTION_STOP -> serviceScope.launch { requestStop(startId) }
 
+            // Entering authorized web mode must not leave an older wildcard
+            // listener alive. Keep the selected model but restart it loopback-only.
+            ACTION_RECONFIGURE -> serviceScope.launch {
+                idleStopJob?.cancel()
+                desired = (desired ?: serving)?.copy(listenOnAll = false)
+                reconcile(forceRestart = true)
+            }
+
             // Foreground promotion only; no backend change.
             ACTION_STANDBY -> {}
 
@@ -230,9 +239,13 @@ class BackendService : Service() {
         // persisted flag: a crash can never leave a stale "expose the port"
         // bit behind, and a config-equality check below forces a restart when
         // the bind address requirement changes.
-        val listenOnAll = getSharedPreferences("app_prefs", MODE_PRIVATE)
-            .getBoolean("listen_on_all_addresses", false) ||
-            RemoteHostService.isRunning.value
+        // Browser mode proxies native requests through its authorized web port;
+        // never expose the native listener itself while that mode is active.
+        val listenOnAll = !WebAccessService.isRunning.value && (
+            getSharedPreferences("app_prefs", MODE_PRIVATE)
+                .getBoolean("listen_on_all_addresses", false) ||
+                RemoteHostService.isRunning.value
+            )
         return BackendConfig(modelId, backendType, width, height, listenOnAll)
     }
 

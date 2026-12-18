@@ -19,10 +19,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -65,12 +67,15 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation.NavController
 import io.github.xororz.localdream.R
+import io.github.xororz.localdream.WebBlackScreenActivity
 import io.github.xororz.localdream.data.RemoteConnectResult
 import io.github.xororz.localdream.data.RemoteRepository
 import io.github.xororz.localdream.navigation.popBackStackIfResumed
 import io.github.xororz.localdream.remote.RemoteProtocol
 import io.github.xororz.localdream.service.BackendService
 import io.github.xororz.localdream.service.RemoteHostService
+import io.github.xororz.localdream.service.WebAccessService
+import io.github.xororz.localdream.service.WebAccessStartError
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -86,6 +91,9 @@ fun RemoteScreen(navController: NavController, modifier: Modifier = Modifier) {
     val remoteRepository = remember { RemoteRepository.getInstance(context) }
 
     val hostRunning by RemoteHostService.isRunning.collectAsState()
+    val webRunning by WebAccessService.isRunning.collectAsState()
+    val webStartError by WebAccessService.startError.collectAsState()
+    val pendingWebClient by WebAccessService.pendingClient.collectAsState()
     val servingModelId by BackendService.servingModelId.collectAsState()
 
     val msgConnectedTo = stringResource(R.string.remote_connected_to)
@@ -100,11 +108,33 @@ fun RemoteScreen(navController: NavController, modifier: Modifier = Modifier) {
     // is off.
     var screenShield by remember { mutableStateOf(false) }
 
+    LaunchedEffect(webStartError) {
+        val error = webStartError ?: return@LaunchedEffect
+        val message = when (error) {
+            WebAccessStartError.HOST_ACTIVE -> R.string.web_access_error_host_active
+            WebAccessStartError.LAN_EXPOSED -> R.string.web_access_error_lan_exposed
+            WebAccessStartError.SERVER_FAILED -> R.string.web_access_error_server_failed
+        }
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        WebAccessService.clearStartError()
+    }
+
+    // Switching web access on puts the device into its black, touch-inert
+    // screen. Coming back to this screen while access already runs keeps the
+    // controls visible; the button in the web access card returns to it.
+    var wasWebRunning by remember { mutableStateOf(webRunning) }
+    LaunchedEffect(webRunning) {
+        if (webRunning && !wasWebRunning) {
+            context.startActivity(android.content.Intent(context, WebBlackScreenActivity::class.java))
+        }
+        wasWebRunning = webRunning
+    }
+
     // Host mode is meant to keep serving while the user leaves the device on
     // this screen; prevent the system from dozing the CPU via screen off.
     val view = LocalView.current
-    DisposableEffect(hostRunning) {
-        view.keepScreenOn = hostRunning
+    DisposableEffect(hostRunning, webRunning) {
+        view.keepScreenOn = hostRunning || webRunning
         onDispose { view.keepScreenOn = false }
     }
 
@@ -221,9 +251,95 @@ fun RemoteScreen(navController: NavController, modifier: Modifier = Modifier) {
                         } else {
                             Button(
                                 onClick = { RemoteHostService.start(context) },
+                                enabled = !webRunning,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(stringResource(R.string.remote_host_start))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // === Authorized browser access ===
+            Column {
+                SectionHeader(
+                    icon = Icons.Default.Public,
+                    title = stringResource(R.string.web_access_section),
+                )
+                Text(
+                    stringResource(R.string.web_access_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (webRunning) {
+                            Text(
+                                stringResource(R.string.web_access_url),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            val addresses = remember(webRunning) {
+                                RemoteHostService.localIpAddresses()
+                            }
+                            if (addresses.isEmpty()) {
+                                Text(stringResource(R.string.remote_no_network))
+                            } else {
+                                SelectionContainer {
+                                    Column {
+                                        addresses.forEach { address ->
+                                            Text(
+                                                "http://$address:${WebAccessService.PORT}/",
+                                                style = MaterialTheme.typography.headlineSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            val approvedCount = remember(pendingWebClient, webRunning) {
+                                WebAccessService.allowedClientCount
+                            }
+                            Text(
+                                stringResource(R.string.web_access_clients, approvedCount),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    context.startActivity(
+                                        android.content.Intent(context, WebBlackScreenActivity::class.java),
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.remote_screen_shield))
+                            }
+                            OutlinedButton(
+                                onClick = { WebAccessService.stop(context) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.web_access_stop))
+                            }
+                        } else {
+                            Button(
+                                onClick = { WebAccessService.start(context) },
+                                enabled = !hostRunning,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.web_access_start))
                             }
                         }
                     }

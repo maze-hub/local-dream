@@ -192,6 +192,9 @@
     <string name="random_seed">Random Seed (Optional)</string>
     <string name="use_last_seed">Use Last Seed (%s)</string>
     <string name="batch_count">Batch Count: %d</string>
+    <string name="batch_rest_interval">Batch rest interval: %d s</string>
+    <string name="batch_rest_interval_hint">Pause this many seconds after each image of a batch so the device can cool down. 0 never pauses. Queues submitted from the web page use the same interval.</string>
+    <string name="batch_resting">Generating image (%1$d/%2$d)… · resting %3$d s</string>
     <string name="reproduce">Reproduce</string>
     <string name="reproduce_params_title">Reproduce Parameters</string>
     <string name="reproduce_params_hint">Pick the fields to apply to the prompt page.</string>
@@ -464,6 +467,26 @@
     <string name="clean_temp_confirm">Free up %s of temporary files (interrupted downloads and scratch buffers)?</string>
     <string name="clean_temp_none">No temporary files to clean</string>
     <string name="clean_temp_done">Freed %s</string>
+
+    <!-- Device approval dialog of the web interface -->
+    <string name="network_access_allow">Allow</string>
+    <string name="network_access_deny">Deny</string>
+
+    <!-- Authorized LAN web access -->
+    <string name="web_access_section">Web access</string>
+    <string name="web_access_hint">Explicitly open a browser interface on a trusted LAN. Each device must be approved on this phone before it can view status or control the app. Native port 8081 stays loopback-only.</string>
+    <string name="web_access_start">Enable web access</string>
+    <string name="web_access_stop">Disable web access</string>
+    <string name="web_access_url">Open this URL on another device:</string>
+    <string name="web_access_clients">Approved devices: %1$d</string>
+    <string name="web_access_error_host_active">Exit controlled mode before enabling web access</string>
+    <string name="web_access_error_lan_exposed">Disable “Allow LAN access” in Settings before enabling web access</string>
+    <string name="web_access_error_server_failed">Could not open the web access port</string>
+    <string name="web_access_notify_title">Web access is active</string>
+    <string name="web_access_notify">Only approved devices can use the LAN web interface</string>
+    <string name="web_black_hint">Web access is active · Press Back to return</string>
+    <string name="web_client_request_title">Allow this device?</string>
+    <string name="web_client_request_message">%1$s wants to access this phone’s web interface. It will be able to view device status and control generation.\n\nClient: %2$s</string>
 
     <!-- Device link (remote control between two devices) -->
     <string name="remote_link">Device link</string>

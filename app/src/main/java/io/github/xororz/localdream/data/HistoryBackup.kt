@@ -8,11 +8,13 @@ import java.io.BufferedOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -79,6 +81,26 @@ object HistoryBackup {
         favoritesOnly: Boolean,
         onProgress: (done: Int, total: Int) -> Unit,
     ): BackupExportResult = withContext(Dispatchers.IO) {
+        val output = context.contentResolver.openOutputStream(uri)
+            ?: throw IOException("Cannot open backup destination")
+        output.use { writeBackup(context, favoritesOnly, it, onProgress) }
+    }
+
+    /** The same zip, written straight to a stream its caller owns (a download). */
+    suspend fun exportStream(
+        context: Context,
+        favoritesOnly: Boolean,
+        output: OutputStream,
+    ): BackupExportResult = withContext(Dispatchers.IO) {
+        output.use { writeBackup(context, favoritesOnly, it) { _, _ -> } }
+    }
+
+    private suspend fun writeBackup(
+        context: Context,
+        favoritesOnly: Boolean,
+        output: OutputStream,
+        onProgress: (done: Int, total: Int) -> Unit,
+    ): BackupExportResult {
         val dao = AppDatabase.get(context).historyDao()
         val filter = HistoryFilter(
             favorites = if (favoritesOnly) setOf(FavoriteFilter.FAVORITE) else null,
@@ -86,8 +108,6 @@ object HistoryBackup {
         val rows = dao.queryOnce(filter.toSqlQuery())
         val items = rows.filter { File(context.filesDir, it.imagePath).isFile }
 
-        val output = context.contentResolver.openOutputStream(uri)
-            ?: throw IOException("Cannot open backup destination")
         ZipOutputStream(BufferedOutputStream(output)).use { zip ->
             zip.setLevel(Deflater.BEST_SPEED)
             zip.putNextEntry(ZipEntry(MANIFEST_NAME))
@@ -97,14 +117,14 @@ object HistoryBackup {
             // The payloads are PNG/JPEG; deflating them again only burns CPU.
             zip.setLevel(Deflater.NO_COMPRESSION)
             items.forEachIndexed { index, row ->
-                ensureActive()
+                currentCoroutineContext().ensureActive()
                 zip.putNextEntry(ZipEntry(row.imagePath))
                 File(context.filesDir, row.imagePath).inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
                 onProgress(index + 1, items.size)
             }
         }
-        BackupExportResult(items.size, rows.size - items.size)
+        return BackupExportResult(items.size, rows.size - items.size)
     }
 
     suspend fun import(

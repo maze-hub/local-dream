@@ -137,6 +137,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import io.github.xororz.localdream.BuildConfig
 import io.github.xororz.localdream.R
+import io.github.xororz.localdream.data.AppPreferences
 import io.github.xororz.localdream.data.GenerationDefaults
 import io.github.xororz.localdream.data.GenerationMode
 import io.github.xororz.localdream.data.GenerationPreferences
@@ -173,7 +174,6 @@ import io.github.xororz.localdream.utils.reportImage
 import io.github.xororz.localdream.utils.saveImage
 import io.github.xororz.localdream.utils.saveImageFromFile
 import java.io.File
-import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
@@ -357,6 +357,9 @@ fun ModelRunScreen(
     var aspectRatio by remember { mutableStateOf(GenerationDefaults.GLOBAL.aspectRatio) }
     var showCustomAspectRatioDialog by remember { mutableStateOf(false) }
     var currentBatchIndex by remember { mutableIntStateOf(0) }
+
+    // Seconds left of the pause between two jobs of a batch; 0 while none runs.
+    var batchRestSecondsLeft by remember { mutableIntStateOf(0) }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     val editReferenceImages = remember { mutableStateListOf<EditReferenceSelection>() }
     // Native-edit references are independent of the base image, so they track their
@@ -1322,6 +1325,7 @@ fun ModelRunScreen(
             progress = 0f
             errorMessage = null
             currentBatchIndex = 0
+            batchRestSecondsLeft = 0
             generationStartTime = null
             BackgroundGenerationService.resetState()
             coroutineScope.launch {
@@ -1352,6 +1356,7 @@ fun ModelRunScreen(
         isRunning = false
         progress = 0f
         currentBatchIndex = 0
+        batchRestSecondsLeft = 0
         generationStartTime = null
         Toast.makeText(
             context,
@@ -1553,20 +1558,7 @@ fun ModelRunScreen(
                     progress = 0f
 
                     val genTime = generationStartTime?.let { startTime ->
-                        val endTime = System.currentTimeMillis()
-                        val duration = endTime - startTime
-                        when {
-                            duration < 1000 -> "${duration}ms"
-
-                            duration < 60000 -> String.format(Locale.US, "%.1fs", duration / 1000.0)
-
-                            else -> String.format(
-                                Locale.US,
-                                "%dm%ds",
-                                duration / 60000,
-                                (duration % 60000) / 1000,
-                            )
-                        }
+                        formatGenerationTime(System.currentTimeMillis() - startTime)
                     }
 
                     val wasUltrafix = pendingUltrafix
@@ -1675,7 +1667,9 @@ fun ModelRunScreen(
             }
 
             else -> {
-                isRunning = false
+                // Between two jobs of a batch the screen stays in its running
+                // state while the rest interval counts down (see the batch loop).
+                if (batchRestSecondsLeft == 0) isRunning = false
                 progress = 0f
             }
         }
@@ -2343,11 +2337,32 @@ fun ModelRunScreen(
                                             "service stopped, wait time: ${System.currentTimeMillis() - waitStartTime}ms",
                                         )
 
+                                        // Cool down between jobs when a rest
+                                        // interval is set, in Settings or on the
+                                        // web page. The countdown starts before
+                                        // the service state goes idle, so the
+                                        // collector keeps the screen in its
+                                        // running state through the pause.
+                                        // Interrupting cancels the wait.
+                                        val restSeconds =
+                                            if (i < actualBatchCount - 1) AppPreferences.batchRestSeconds(context) else 0
+                                        if (restSeconds > 0) batchRestSecondsLeft = restSeconds
                                         BackgroundGenerationService.resetState()
                                         Log.d(
                                             "ModelRunScreen",
                                             "service state reset, ready for next batch",
                                         )
+
+                                        if (restSeconds > 0) {
+                                            try {
+                                                repeat(restSeconds) { second ->
+                                                    batchRestSecondsLeft = restSeconds - second
+                                                    delay(1_000L)
+                                                }
+                                            } finally {
+                                                batchRestSecondsLeft = 0
+                                            }
+                                        }
                                     }
                                     currentBatchIndex = 0
                                     isRunning = false
@@ -2440,7 +2455,14 @@ fun ModelRunScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            text = if (currentBatchIndex > 0) {
+                            text = if (batchRestSecondsLeft > 0) {
+                                stringResource(
+                                    R.string.batch_resting,
+                                    currentBatchIndex,
+                                    batchCounts,
+                                    batchRestSecondsLeft,
+                                )
+                            } else if (currentBatchIndex > 0) {
                                 "${
                                     stringResource(
                                         R.string.generating,

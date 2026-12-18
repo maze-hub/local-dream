@@ -1,6 +1,7 @@
 package io.github.xororz.localdream
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -25,6 +26,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.xororz.localdream.data.MigrationState
 import io.github.xororz.localdream.navigation.Screen
+import io.github.xororz.localdream.service.WebAccessService
+import io.github.xororz.localdream.ui.components.WebClientAccessDialog
 import io.github.xororz.localdream.ui.screens.HistoryScreen
 import io.github.xororz.localdream.ui.screens.MigrationScreen
 import io.github.xororz.localdream.ui.screens.ModelListScreen
@@ -153,9 +156,23 @@ class MainActivity : ComponentActivity() {
                                 onSkip = { app.skipMigration() },
                             )
                         }
+                        WebClientAccessDialog()
                     }
                 }
             }
+        }
+    }
+
+    // The activity is singleTask, so the launcher icon and every notification
+    // land here, and returning this way clears whatever covered this screen.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        // Web access keeps the screen black: opening the app while it runs
+        // means going back to that screen. Back from it reaches the app as
+        // usual, without this intent, so that is not a loop.
+        if (WebAccessService.isRunning.value) {
+            startActivity(Intent(this, WebBlackScreenActivity::class.java))
         }
     }
 }
