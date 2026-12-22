@@ -471,7 +471,14 @@
     <string name="clean_temp_none">没有可清理的临时文件</string>
     <string name="clean_temp_done">已释放 %s</string>
 
-    <!-- Device approval dialog of the web interface -->
+    <!-- Outbound network authorization -->
+    <string name="network_access_title">允许访问网络？</string>
+    <string name="network_access_message">Local Dream 想要访问 %1$s。是否仅允许该来源的网络请求？</string>
+    <string name="network_access_duration">允许时长</string>
+    <string name="network_access_15m">15 分钟</string>
+    <string name="network_access_1h">1 小时</string>
+    <string name="network_access_24h">24 小时</string>
+    <string name="network_access_forever">长期允许</string>
     <string name="network_access_allow">允许</string>
     <string name="network_access_deny">拒绝</string>
 

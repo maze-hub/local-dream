@@ -26,7 +26,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.xororz.localdream.data.MigrationState
 import io.github.xororz.localdream.navigation.Screen
+import io.github.xororz.localdream.network.NetworkAccessController
 import io.github.xororz.localdream.service.WebAccessService
+import io.github.xororz.localdream.ui.components.NetworkAccessDialog
 import io.github.xororz.localdream.ui.components.WebClientAccessDialog
 import io.github.xororz.localdream.ui.screens.HistoryScreen
 import io.github.xororz.localdream.ui.screens.InputLibraryScreen
@@ -132,6 +134,7 @@ class MainActivity : ComponentActivity() {
         checkNotificationPermission()
 
         val app = application as LocalDreamApplication
+        NetworkAccessController.shared.setUiAvailable(true)
 
         setContent {
             val themeController = rememberThemeController()
@@ -157,6 +160,7 @@ class MainActivity : ComponentActivity() {
                                 onSkip = { app.skipMigration() },
                             )
                         }
+                        NetworkAccessDialog()
                         WebClientAccessDialog()
                     }
                 }
@@ -175,6 +179,13 @@ class MainActivity : ComponentActivity() {
         if (WebAccessService.isRunning.value) {
             startActivity(Intent(this, WebBlackScreenActivity::class.java))
         }
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            NetworkAccessController.shared.setUiAvailable(false)
+        }
+        super.onDestroy()
     }
 }
 

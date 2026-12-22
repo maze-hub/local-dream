@@ -32,6 +32,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.github.xororz.localdream.service.WebAccessService
+import io.github.xororz.localdream.ui.components.NetworkAccessDialog
 import io.github.xororz.localdream.ui.components.WebClientAccessDialog
 import io.github.xororz.localdream.ui.theme.LocalDreamTheme
 import io.github.xororz.localdream.ui.theme.LocalThemeController
@@ -45,7 +46,7 @@ import kotlinx.coroutines.delay
  *
  * Touch does nothing, so a tap that only keeps the screen awake cannot leave
  * it; Android Back returns to the app. Access itself keeps running either way.
- * A device asking to join still gets its approval dialog above the black layer.
+ * Authorization dialogs still appear above the black layer.
  */
 class WebBlackScreenActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -109,6 +110,7 @@ private fun BlackScreenContent() {
                 modifier = Modifier.padding(bottom = 48.dp),
             )
         }
+        NetworkAccessDialog()
         WebClientAccessDialog()
     }
 }

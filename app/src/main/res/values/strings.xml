@@ -481,7 +481,14 @@
     <string name="clean_temp_none">No temporary files to clean</string>
     <string name="clean_temp_done">Freed %s</string>
 
-    <!-- Device approval dialog of the web interface -->
+    <!-- Outbound network authorization -->
+    <string name="network_access_title">Allow network access?</string>
+    <string name="network_access_message">Local Dream wants to access %1$s. Allow requests to this origin only?</string>
+    <string name="network_access_duration">Allow for</string>
+    <string name="network_access_15m">15 minutes</string>
+    <string name="network_access_1h">1 hour</string>
+    <string name="network_access_24h">24 hours</string>
+    <string name="network_access_forever">Always allow</string>
     <string name="network_access_allow">Allow</string>
     <string name="network_access_deny">Deny</string>
 
