@@ -22,5 +22,7 @@ sealed class Screen(val route: String) {
 
     object History : Screen("history")
 
+    object InputLibrary : Screen("input_library")
+
     object RemoteLink : Screen("remote_link")
 }

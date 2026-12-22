@@ -21,9 +21,15 @@ object AppPreferences {
     const val ANIMA_SEQ_DIT = "anima_seq_dit"
     const val LISTEN_ON_ALL_ADDRESSES = "listen_on_all_addresses"
 
+    // Whether pictures uploaded for tasks from the web page stay in the input
+    // library on this device. On until switched off: keeping them is the point.
+    const val KEEP_WEB_INPUTS = "keep_web_inputs"
+
     // Seconds to wait after each job of a batch queue, for cooling down.
     const val BATCH_REST_SECONDS = "batch_rest_seconds"
     const val MAX_BATCH_REST_SECONDS = 3600
+
+    fun keepWebInputs(context: Context): Boolean = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEEP_WEB_INPUTS, true)
 
     fun batchRestSeconds(context: Context): Int = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(BATCH_REST_SECONDS, 0)
 

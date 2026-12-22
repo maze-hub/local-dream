@@ -78,6 +78,7 @@ internal class SettingsWebApi(private val context: Context) : WebApiSection {
                     .put("anima_seq_dit", prefs.getBoolean(AppPreferences.ANIMA_SEQ_DIT, false))
                     .put("listen_on_all_addresses", prefs.getBoolean(AppPreferences.LISTEN_ON_ALL_ADDRESSES, false))
                     .put("batch_rest_seconds", AppPreferences.batchRestSeconds(context))
+                    .put("keep_web_inputs", AppPreferences.keepWebInputs(context))
                     .put("max_batch_rest_seconds", AppPreferences.MAX_BATCH_REST_SECONDS),
             )
             put(
@@ -99,6 +100,9 @@ internal class SettingsWebApi(private val context: Context) : WebApiSection {
                     .put("favorite_count", stats.favoriteCount)
                     .put("favorite_bytes", stats.favoriteBytes),
             )
+            // Read afresh each time: the library changes while the page is open.
+            val inputs = inputLibrary(context).list()
+            put("inputs", JSONObject().put("count", inputs.size).put("bytes", inputs.sumOf { it.bytes }))
             put("temp_bytes", runBlocking { TempCleaner.scan(context) })
             put(
                 "device",
@@ -235,6 +239,7 @@ internal class SettingsWebApi(private val context: Context) : WebApiSection {
             "anima_lowram" to AppPreferences.ANIMA_LOWRAM,
             "anima_seq_dit" to AppPreferences.ANIMA_SEQ_DIT,
             "listen_on_all_addresses" to AppPreferences.LISTEN_ON_ALL_ADDRESSES,
+            "keep_web_inputs" to AppPreferences.KEEP_WEB_INPUTS,
         )
         val WRITABLE = SWITCH_KEYS.map { it.first } + listOf(
             "show_diffusion_stride",

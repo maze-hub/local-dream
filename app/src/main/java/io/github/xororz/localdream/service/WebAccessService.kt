@@ -21,10 +21,12 @@ import io.github.xororz.localdream.remote.WebAccessServer
 import io.github.xororz.localdream.web.BatchWebApi
 import io.github.xororz.localdream.web.GenerationParamsWebApi
 import io.github.xororz.localdream.web.HistoryWebApi
+import io.github.xororz.localdream.web.InputWebApi
 import io.github.xororz.localdream.web.ModelWebApi
 import io.github.xororz.localdream.web.SettingsWebApi
 import io.github.xororz.localdream.web.UpscaleWebApi
 import io.github.xororz.localdream.web.WebApiHub
+import io.github.xororz.localdream.web.inputLibrary
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -83,16 +85,21 @@ class WebAccessService : Service() {
             )
             val images = StagedImageStore(File(cacheDir, "batch_staging"), IMAGE_LIMIT_BYTES, STAGING_LIMIT_BYTES)
             images.deleteLeftovers()
+            // The source pictures sent from browsers outlive the queues they
+            // were uploaded for, until the owner removes them.
+            val inputs = inputLibrary(applicationContext)
+            inputs.load()
             queueScope = scope
             queue = runner
             stagedImages = images
             val api = WebApiHub(
                 listOf(
-                    BatchWebApi(applicationContext, runner, images),
+                    BatchWebApi(applicationContext, runner, images, inputs),
                     ModelWebApi(applicationContext, scope),
                     HistoryWebApi(applicationContext),
                     SettingsWebApi(applicationContext),
                     GenerationParamsWebApi(applicationContext),
+                    InputWebApi(applicationContext, inputs),
                     UpscaleWebApi(applicationContext, control, runner),
                 ),
             )

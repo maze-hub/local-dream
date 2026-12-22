@@ -137,6 +137,14 @@
     <string name="prompt_tab">提示词</string>
     <string name="result_tab">生成结果</string>
     <string name="history_tab">历史</string>
+    <!-- Pictures uploaded from the web page -->
+    <string name="input_library_title">参考图库</string>
+    <string name="input_library_count">%1$d 张 · %2$s</string>
+    <string name="input_library_empty">参考图库是空的</string>
+    <string name="input_library_empty_hint">从网页上传给任务的图片会保存在这里，可以像生成图一样保存到相册。</string>
+    <string name="input_library_all">全部</string>
+    <string name="input_library_unfiled">未分类</string>
+    <string name="input_library_folder_empty">这个文件夹里还没有图片，可以在网页的“素材库”里把图片移动进来。</string>
     <string name="no_history">暂无生成历史</string>
     <string name="no_history_hint">开始生成图片后会自动保存</string>
     <plurals name="selected_items_count">

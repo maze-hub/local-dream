@@ -947,6 +947,18 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                                     navController.navigate(Screen.History.route)
                                 },
                             )
+                            // Reference pictures sent from the web page; they are
+                            // kept like generated images and export the same way.
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.input_library_title)) },
+                                leadingIcon = {
+                                    Icon(Icons.Default.PhotoLibrary, contentDescription = null)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    navController.navigate(Screen.InputLibrary.route)
+                                },
+                            )
                             // In connected-device mode the standalone upscale
                             // page runs on the host's NPU, so it is offered
                             // when the host has an upscaler installed; locally

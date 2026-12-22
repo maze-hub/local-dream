@@ -61,6 +61,7 @@
       <button class="tab" type="button" data-view="create" aria-current="page">创作</button>
       <button class="tab" type="button" data-view="models">模型</button>
       <button class="tab" type="button" data-view="history">历史</button>
+      <button class="tab" type="button" data-view="inputs">素材库</button>
       <button class="tab" type="button" data-view="settings">设置</button>
     </nav>
     <div class="top-actions">
@@ -192,7 +193,8 @@
                   </div>
                   <div class="field">
                     <div class="field-head"><span class="label">方式三：多张图片逐张处理</span><span class="field-hint">每张图片各成为一个图生图任务</span></div>
-                    <div class="file-box"><input id="batchImagesInput" class="file-input" type="file" accept="image/png,image/jpeg" multiple><label class="file-label" for="batchImagesInput"><span class="file-icon"><svg class="icon"><use href="#i-upload"/></svg></span><span class="file-copy"><span class="file-title">选择多张图片</span><span class="file-subtitle">每张图一个任务，共用当前设置</span></span></label></div>
+                    <div class="file-box"><input id="batchImagesInput" class="file-input" type="file" accept="image/png,image/jpeg" multiple><label class="file-label" for="batchImagesInput"><span class="file-icon"><svg class="icon"><use href="#i-upload"/></svg></span><span class="file-copy"><span class="file-title">从电脑选择多张图片</span><span class="file-subtitle">每张图一个任务，共用当前设置</span></span></label></div>
+                    <div class="button-row"><button id="batchFromLibrary" class="button small" type="button"><svg class="icon"><use href="#i-folder"/></svg>从素材库选择</button><span class="field-hint">直接用手机上已保存的参考图，不用重新上传</span></div>
                   </div>
                   <div class="field full">
                     <div class="field-head"><label for="restSeconds">每个任务完成后休息（秒）</label><span class="field-hint">给设备降温；0 表示不休息。与手机端批量生成共用此设置</span></div>
@@ -318,6 +320,37 @@
       <div id="historyMore" class="empty-state" hidden></div>
     </section>
 
+    <!-- ===================== Inputs ===================== -->
+    <section class="view" data-view-pane="inputs" hidden>
+      <div class="view-head">
+        <div><p class="eyebrow">INPUTS</p><h1>参考图库</h1><p>电脑上传给任务的参考图会保存在手机上，可以随时取回，或再次用作基础图和参考图；在手机应用的“参考图库”里还能像生成图一样保存到相册。也可以把图片直接拖到这里存到手机。</p></div>
+        <div class="button-row">
+          <button id="inputsRefresh" class="button small" type="button"><svg class="icon"><use href="#i-refresh"/></svg>刷新</button>
+          <button id="inputsSelectToggle" class="button small" type="button">多选</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <span class="field-hint">文件夹</span>
+        <select id="inputsFolder" class="select" aria-label="文件夹"></select>
+        <button id="inputsFolderNew" class="button small" type="button"><svg class="icon"><use href="#i-folder"/></svg>新建文件夹</button>
+        <button id="inputsFolderRename" class="button small" type="button" hidden>重命名</button>
+        <button id="inputsFolderDelete" class="button small danger" type="button" hidden>删除文件夹</button>
+      </div>
+      <label id="inputsDrop" class="drop-zone" for="inputsFileInput">
+        <svg class="icon"><use href="#i-upload"/></svg>
+        <strong>把图片拖到这里，或点击选择</strong>
+        <span id="inputsDropHint">原图会保存到手机上，不会用来生成。仅支持 PNG / JPEG，单张不超过 32 MiB。</span>
+      </label>
+      <input id="inputsFileInput" class="file-input" type="file" accept="image/png,image/jpeg" multiple>
+      <div class="toolbar">
+        <span id="inputsStats" class="field-hint grow"></span>
+        <label class="check-field"><input id="inputsKeep" type="checkbox"><span>保存任务上传的参考图</span></label>
+      </div>
+      <div id="inputsSelectionBar" class="callout" hidden></div>
+      <div id="inputsGrid" class="history-grid"></div>
+      <div id="inputsEmpty" class="empty-state" hidden></div>
+    </section>
+
     <!-- ===================== Settings ===================== -->
     <section class="view" data-view-pane="settings" hidden>
       <div class="view-head">
@@ -338,6 +371,7 @@
   <script src="/app.js"></script>
   <script src="/batch.js"></script>
   <script src="/upscale.js"></script>
+  <script src="/inputs.js"></script>
   <script src="/models.js"></script>
   <script src="/history.js"></script>
   <script src="/settings.js"></script>

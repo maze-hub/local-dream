@@ -18,7 +18,8 @@ const Settings = (() => {
     ['sdxl_lowram', 'SDXL 低内存模式', '仅 SDXL 生效：按需加载每个模型，用完即释放。小于 16GB 内存的设备建议开启。下次加载模型时生效。'],
     ['anima_lowram', 'Anima 低内存模式', '仅 Anima 生效：按需加载每个模型，用完即释放。下次加载模型时生效。'],
     ['anima_seq_dit', 'Anima DiT 轮流加载', '仅在 Anima 低内存模式下生效：不再让 DiT 的两块同时驻留内存。每步速度会变慢。'],
-    ['listen_on_all_addresses', '允许局域网访问（端口 8081）', '允许同一网络下的其他设备直接访问生成后端。关闭则只接受本机访问。它只能在这里关闭；开启请在手机上操作。']
+    ['listen_on_all_addresses', '允许局域网访问（端口 8081）', '允许同一网络下的其他设备直接访问生成后端。关闭则只接受本机访问。它只能在这里关闭；开启请在手机上操作。'],
+    ['keep_web_inputs', '保存网页上传的参考图', '任务上传的基础图、遮罩和参考图保存在手机的“素材库”里，可以取回、再次使用或删除。']
   ];
   const SOURCES = [
     ['huggingface', 'Hugging Face', 'https://huggingface.co/'],
@@ -203,6 +204,7 @@ const Settings = (() => {
     const device = data.device;
     return card('数据与维护', '备份生成历史，清理不再需要的临时文件', h('div', { class: 'item-body' },
       h('div', { class: 'item-meta', text: `历史：全部 ${data.backup.total_count} 张（${formatBytes(data.backup.total_bytes)}）· 收藏 ${data.backup.favorite_count} 张（${formatBytes(data.backup.favorite_bytes)}）` }),
+      data.inputs ? h('div', { class: 'item-meta', text: `参考图库：${data.inputs.count} 张（${formatBytes(data.inputs.bytes)}），在“素材库”页管理` }) : null,
       h('div', { class: 'button-row' },
         h('button', { class: 'button small', type: 'button', onclick: () => switchView('history') }, icon('i-list'), '前往历史页备份'),
         h('button', { class: 'button small', type: 'button', onclick: cleanTemp }, icon('i-trash'), `清理临时文件（${formatBytes(data.temp_bytes)}）`)),

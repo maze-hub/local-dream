@@ -123,6 +123,26 @@
 .result-thumb span { position: absolute; right: 4px; bottom: 4px; padding: 1px 5px; border-radius: 6px; color: #fff; background: rgba(0, 0, 0, .6); font-size: 10px; }
 .result-placeholder { grid-column: 1 / -1; padding: 18px 10px; color: var(--subtle); font-size: 11px; text-align: center; }
 
+/* Input library */
+.drop-zone { display: grid; justify-items: center; gap: 4px; margin-bottom: 14px; padding: 26px 16px; border: 1.5px dashed var(--line-strong); border-radius: 14px; color: var(--muted); text-align: center; font-size: 12px; cursor: pointer; transition: border-color .18s ease, background .18s ease; }
+.drop-zone:hover, .drop-zone.drag { border-color: var(--accent-strong); background: rgba(var(--accent-rgb), .05); }
+.drop-zone .icon { width: 22px; height: 22px; color: var(--accent-strong); }
+.drop-zone strong { color: var(--text); font-size: 13px; }
+.drop-zone span { max-width: 520px; }
+/* Folders of the library, and choosing its pictures for a task */
+.file-box + .button-row { margin-top: 8px; align-items: center; flex-wrap: wrap; }
+.modal-box.picker { width: min(1200px, 100%); }
+/* The wrapper limits the height and scrolls; the grid itself keeps full rows. */
+.picker-scroll { max-height: 62vh; overflow-y: auto; margin: 0 -5px; padding: 0 5px 4px; }
+/* Smaller squares than the library page show many pictures at once. The two
+   class names keep this ahead of the library grid's own column size. */
+.history-grid.picker-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; align-content: start; }
+.picker .tile { cursor: pointer; }
+/* A tall screenshot is told apart by its top, which a square crop would cut off. */
+.picker .tile img { object-position: top; }
+.picker .tile-caption { display: none; }
+.picker .tile-check { opacity: 1; }
+
 /* Model, embedding and file lists */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
 /* The inputs are 100% wide elsewhere; in this wrapping row a full-width

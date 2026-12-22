@@ -246,7 +246,7 @@ class BatchQueueRunnerTest {
         engine.failFor = null
         assertTrue(runner.retryFailed())
         assertEquals(listOf("b"), runner.status!!.jobs.map { it.job.label })
-        assertEquals(BatchJobStatus.PENDING, runner.status!!.jobs[0].status)
+        // Not "is pending" here: the rerun starts at once and may already be over.
         awaitEnd()
         assertFalse(runner.retryFailed())
         assertEquals(BatchJobStatus.DONE, runner.status!!.jobs[0].status)

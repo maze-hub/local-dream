@@ -105,6 +105,26 @@ const Batch = (() => {
     return [task.base, task.mask].filter(Boolean).concat(task.refs);
   }
 
+  /**
+   * A task whose base picture is one already kept in the phone's library: it
+   * is staged there, so nothing is uploaded again. [picture.imageUrl] is the
+   * kept file, [picture.previewUrl] only its thumbnail.
+   */
+  function taskFromLibrary(item) {
+    const task = taskFromForm(item.name);
+    task.base = {
+      libraryId: item.id, name: item.name, width: item.width, height: item.height,
+      previewUrl: item.thumb_url, imageUrl: item.image_url
+    };
+    return task;
+  }
+
+  // The full-size file of a library picture, for work on its pixels.
+  async function fullSizeUrl(picture) {
+    const blob = await (await request(picture.imageUrl)).blob();
+    return URL.createObjectURL(blob);
+  }
+
   function taskKind(task) {
     if ($('ultrafixToggle').checked) return KIND_NAMES.ultrafix;
     if (task.mask) return KIND_NAMES.inpaint;
@@ -152,7 +172,8 @@ const Batch = (() => {
     const width = Math.floor(picture.width / 8) * 8;
     const height = Math.floor(picture.height / 8) * 8;
     if (width < ULTRAFIX_MIN_EDGE || height < ULTRAFIX_MIN_EDGE) return;
-    const source = await decodeImage(picture.previewUrl);
+    // The preview of a library picture is only a thumbnail; crop the real file.
+    const source = await decodeImage(picture.libraryId ? await fullSizeUrl(picture) : picture.previewUrl);
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
@@ -316,6 +337,18 @@ const Batch = (() => {
     $('batchImagesInput').value = '';
   }
 
+  /** Adds pictures kept in the phone's library, one task each, in the order picked. */
+  async function addFromLibrary() {
+    if (state.busy || submitting) return;
+    const chosen = await Inputs.pick({ title: '从素材库选择图片', confirmLabel: '加入任务' });
+    let added = 0;
+    for (const item of chosen) {
+      if (!addTask(taskFromLibrary(item))) break;
+      added += 1;
+    }
+    if (added) toast(`已从素材库加入 ${added} 个任务，不需要重新上传。`, 'success');
+  }
+
   function clearDraft() {
     tasks.length = 0;
     renderDraft();
@@ -364,15 +397,19 @@ const Batch = (() => {
       const uploads = new Map();
       const upload = async (picture) => {
         if (!picture) return null;
-        if (uploads.has(picture.blob)) return uploads.get(picture.blob);
-        const response = await request(`/api/batch/image?name=${encodeURIComponent(picture.name)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': picture.blob.type || 'application/octet-stream' },
-          body: picture.blob
-        });
+        const key = picture.blob || `library:${picture.libraryId}`;
+        if (uploads.has(key)) return uploads.get(key);
+        // A picture kept in the library is staged on the device itself.
+        const response = picture.libraryId
+          ? await request(`/api/batch/image?from=${picture.libraryId}`, { method: 'POST', body: '' })
+          : await request(`/api/batch/image?name=${encodeURIComponent(picture.name)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': picture.blob.type || 'application/octet-stream' },
+            body: picture.blob
+          });
         const id = (await response.json()).id;
         if (!id) throw new Error(`设备没有接受图片“${picture.name}”。`);
-        uploads.set(picture.blob, id);
+        uploads.set(key, id);
         return id;
       };
       const payloadJobs = [];
@@ -630,7 +667,9 @@ const Batch = (() => {
     $('startQueue').disabled = Boolean(state.busy) || submitting || tasks.length === 0;
     $('addTask').disabled = Boolean(state.busy);
     $('addRepeat').disabled = Boolean(state.busy);
-    $('batchImagesInput').disabled = Boolean(state.busy) || !(state.catalog && state.catalog.use_img2img);
+    const pictureless = Boolean(state.busy) || !(state.catalog && state.catalog.use_img2img);
+    $('batchImagesInput').disabled = pictureless;
+    $('batchFromLibrary').disabled = pictureless;
   });
 
   onCatalog((catalog) => {
@@ -642,6 +681,7 @@ const Batch = (() => {
       $('ultrafixFields').hidden = true;
     }
     $('batchImagesInput').disabled = !catalog || !catalog.use_img2img;
+    $('batchFromLibrary').disabled = !catalog || !catalog.use_img2img || Boolean(state.busy);
     $('queueComposer').hidden = !catalog || catalog.models.length === 0;
     renderDraft();
   });
@@ -656,6 +696,7 @@ const Batch = (() => {
     $('batchImagesInput').addEventListener('change', (event) => {
       addImages(Array.from(event.target.files));
     });
+    $('batchFromLibrary').addEventListener('click', addFromLibrary);
     $('startQueue').addEventListener('click', () => {
       if (!tasks.length) return;
       start(tasks.slice(), {

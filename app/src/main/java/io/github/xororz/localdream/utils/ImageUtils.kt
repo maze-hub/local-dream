@@ -406,8 +406,17 @@ suspend fun saveImage(context: Context, bitmap: Bitmap, onSuccess: () -> Unit, o
  * Copies a pre-encoded image file (PNG/JPEG) into the Pictures/LocalDream gallery
  * folder without decoding + re-encoding. Used for batch-saving history items
  * where the source file is already in the format we want to export.
+ *
+ * [displayName] names the gallery entry. By default it is a generated-image
+ * name; a picture that came in with a name of its own can keep it.
  */
-suspend fun saveImageFromFile(context: Context, sourceFile: File, onSuccess: () -> Unit, onError: (String) -> Unit) {
+suspend fun saveImageFromFile(
+    context: Context,
+    sourceFile: File,
+    onSuccess: () -> Unit,
+    onError: (String) -> Unit,
+    displayName: String? = null,
+) {
     withContext(Dispatchers.IO) {
         try {
             val extension = sourceFile.extension.lowercase().ifEmpty { "png" }
@@ -417,7 +426,9 @@ suspend fun saveImageFromFile(context: Context, sourceFile: File, onSuccess: () 
                 "webp" -> "image/webp"
                 else -> "image/*"
             }
-            val filename = nextSaveFilename(extension)
+            // The file's own extension wins over whatever the name ends with.
+            val filename = displayName?.substringBeforeLast('.')?.ifEmpty { null }?.plus(".$extension")
+                ?: nextSaveFilename(extension)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val contentValues = ContentValues().apply {

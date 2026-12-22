@@ -1,6 +1,7 @@
 package io.github.xororz.localdream.web
 
 import android.content.Context
+import android.util.Log
 import io.github.xororz.localdream.batch.BatchGenerationEngine
 import io.github.xororz.localdream.batch.BatchJob
 import io.github.xororz.localdream.batch.BatchJobState
@@ -22,6 +23,7 @@ import io.github.xororz.localdream.remote.WebApiRequest
 import io.github.xororz.localdream.remote.WebApiResult
 import io.github.xororz.localdream.remote.WebApiUpload
 import io.github.xororz.localdream.remote.optText
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -35,6 +37,8 @@ internal class BatchWebApi(
     private val context: Context,
     private val runner: BatchQueueRunner,
     private val store: StagedImageStore,
+    // Source pictures of the jobs are kept here for the device's owner.
+    private val library: InputLibrary,
 ) : WebApiSection {
     // Captured when a queue is submitted; reading it back would rescan the disk.
     @Volatile
@@ -90,12 +94,31 @@ internal class BatchWebApi(
 
     override fun handleUpload(request: WebApiUpload): WebApiResult? {
         if (request.path != PATH_IMAGE) return null
-        return try {
-            val image = store.stage(request.contentLength, request.input)
-            WebApiResult.ok(JSONObject().put("id", image.id).put("bytes", image.bytes).put("mime", image.mime))
-        } catch (e: StagedImageException) {
-            WebApiResult.error(e.code, e.message ?: "upload refused")
+        // A picture that is already in the input library is staged for a new
+        // task from the device itself; nothing is uploaded again.
+        request.query["from"]?.let { from ->
+            val kept = from.toLongOrNull()?.let(library::get)
+                ?: throw WebApiException(404, "参考图库里的这张图片已不存在")
+            return try {
+                val image = store.stage(kept.file.length(), kept.file.inputStream())
+                WebApiResult.ok(JSONObject().put("id", image.id).put("bytes", image.bytes).put("mime", image.mime))
+            } catch (e: StagedImageException) {
+                WebApiResult.error(e.code, e.message ?: "upload refused")
+            }
         }
+        val image = try {
+            store.stage(request.contentLength, request.input)
+        } catch (e: StagedImageException) {
+            return WebApiResult.error(e.code, e.message ?: "upload refused")
+        }
+        if (AppPreferences.keepWebInputs(context)) {
+            // Keeping the source picture is the point of the library, but a
+            // task that was uploaded fine must still run when keeping it fails.
+            runCatching {
+                library.add(image.bytes, image.file.inputStream(), request.query["name"].orEmpty(), ::sizeOf)
+            }.onFailure { Log.w(TAG, "could not keep an uploaded picture", it) }
+        }
+        return WebApiResult.ok(JSONObject().put("id", image.id).put("bytes", image.bytes).put("mime", image.mime))
     }
 
     private fun submit(request: WebApiRequest): WebApiResult {
@@ -296,6 +319,10 @@ internal class BatchWebApi(
     }
 
     private companion object {
+        const val TAG = "BatchWebApi"
+
+        fun sizeOf(file: File): Pair<Int, Int>? = BatchGenerationEngine.imageSize(file)
+
         const val PATH_BATCH = "/api/batch"
         const val PATH_IMAGE = "/api/batch/image"
         const val MAX_IMAGE_BYTES = 32L * 1024 * 1024

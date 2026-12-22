@@ -647,7 +647,7 @@ private fun ChipRow(content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ToneFilterChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit) {
+internal fun ToneFilterChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit) {
     FilterChip(
         selected = selected,
         onClick = onClick,

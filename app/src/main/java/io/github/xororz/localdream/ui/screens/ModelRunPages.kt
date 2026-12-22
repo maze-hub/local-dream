@@ -17,6 +17,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -83,6 +85,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
@@ -534,195 +537,31 @@ internal fun ModelRunHistoryPage(
                         // every index below itemCount; guard anyway for safety.
                         val item = pagedItems[index] ?: return@items
                         val isSelected = item.id in selectedIds
-                        Card(
-                            modifier = Modifier.aspectRatio(1f),
-                            shape = MaterialTheme.shapes.medium,
-                            elevation = CardDefaults.cardElevation(
-                                defaultElevation = 2.dp,
-                            ),
-                        ) {
-                            // Clickable inside the card so its ripple is clipped
-                            // to the rounded shape (square corners otherwise).
-                            Box(
-                                modifier = Modifier.combinedClickable(
-                                    onClick = { onItemClick(item) },
-                                    onLongClick = { onItemLongClick(item) },
-                                ),
-                            ) {
-                                AsyncImage(
-                                    model = ImageRequest.Builder(LocalContext.current)
-                                        .data(item.imageFile)
-                                        .crossfade(true)
-                                        .build(),
-                                    contentDescription = "Generated image",
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-
-                                if (isSelected) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(
-                                                MaterialTheme.colorScheme.primary.copy(
-                                                    alpha = 0.2f,
-                                                ),
-                                            ),
-                                    )
-                                }
-
-                                if (item.favorite) {
-                                    Icon(
-                                        imageVector = Icons.Default.Favorite,
-                                        contentDescription = "favorited",
-                                        tint = MaterialTheme.colorScheme.error,
-                                        modifier = Modifier
-                                            .align(Alignment.TopStart)
-                                            .padding(6.dp)
-                                            .size(16.dp),
-                                    )
-                                }
-
-                                // Timestamp overlay
-                                Surface(
-                                    modifier = Modifier.align(Alignment.BottomStart),
-                                    shape = RoundedCornerShape(
-                                        topStart = 0.dp,
-                                        topEnd = 4.dp,
-                                        bottomStart = 12.dp,
-                                        bottomEnd = 0.dp,
-                                    ),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh
-                                        .copy(alpha = 0.8f),
-                                ) {
-                                    Text(
-                                        text = remember(item.timestamp, locale) {
-                                            timestampFormat.format(java.util.Date(item.timestamp))
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        modifier = Modifier.padding(
-                                            horizontal = 6.dp,
-                                            vertical = 3.dp,
-                                        ),
-                                    )
-                                }
-
-                                // Selection indicator
-                                if (isSelectionMode) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(8.dp)
-                                            .size(24.dp)
-                                            .background(
-                                                color = if (isSelected) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.scrim.copy(alpha = 0.4f)
-                                                },
-                                                shape = CircleShape,
-                                            )
-                                            .border(
-                                                width = 2.dp,
-                                                color = if (isSelected) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    Color.White
-                                                },
-                                                shape = CircleShape,
-                                            ),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        if (isSelected) {
-                                            Icon(
-                                                imageVector = Icons.Default.Check,
-                                                contentDescription = "Selected",
-                                                tint = MaterialTheme.colorScheme.onPrimary,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        HistoryGridTile(
+                            imageFile = item.imageFile,
+                            timestamp = item.timestamp,
+                            isFavorite = item.favorite,
+                            isSelected = isSelected,
+                            isSelectionMode = isSelectionMode,
+                            timestampFormat = timestampFormat,
+                            onClick = { onItemClick(item) },
+                            onLongClick = { onItemLongClick(item) },
+                        )
                     }
                 }
             }
 
             // Floating selection mode bottom bar
             if (isSelectionMode) {
-                val isAllSelected = totalCount > 0 && selectedIds.size >= totalCount
-                HorizontalFloatingToolbar(
-                    expanded = true,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(16.dp),
-                    leadingContent = {
-                        IconButton(
-                            onClick = onExitSelection,
-                            enabled = !isBatchSaving,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Exit selection mode",
-                            )
-                        }
-                    },
-                    trailingContent = {
-                        CompositionLocalProvider(
-                            LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
-                        ) {
-                            IconButton(
-                                onClick = onToggleSelectAll,
-                                enabled = !isBatchSaving,
-                                colors = IconButtonDefaults.iconButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.primary,
-                                ),
-                            ) {
-                                Icon(
-                                    imageVector = if (isAllSelected) {
-                                        Icons.Default.CheckCircle
-                                    } else {
-                                        Icons.Default.CheckCircleOutline
-                                    },
-                                    contentDescription = if (isAllSelected) "Deselect all" else "Select all",
-                                )
-                            }
-                            IconButton(
-                                onClick = onBatchSave,
-                                enabled = selectedIds.isNotEmpty() && !isBatchSaving,
-                                colors = IconButtonDefaults.iconButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.primary,
-                                ),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Save,
-                                    contentDescription = "Save selected",
-                                )
-                            }
-                            IconButton(
-                                onClick = onBatchDelete,
-                                enabled = selectedIds.isNotEmpty() && !isBatchSaving,
-                                colors = IconButtonDefaults.iconButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.error,
-                                ),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Delete,
-                                    contentDescription = "Delete selected",
-                                )
-                            }
-                        }
-                    },
-                ) {
-                    Text(
-                        text = pluralStringResource(
-                            R.plurals.selected_items_count,
-                            selectedIds.size,
-                            selectedIds.size,
-                        ),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
+                HistorySelectionToolbar(
+                    selectedCount = selectedIds.size,
+                    allSelected = totalCount > 0 && selectedIds.size >= totalCount,
+                    isBatchSaving = isBatchSaving,
+                    onExit = onExitSelection,
+                    onToggleSelectAll = onToggleSelectAll,
+                    onBatchSave = onBatchSave,
+                    onBatchDelete = onBatchDelete,
+                )
             }
         }
     }
@@ -760,6 +599,226 @@ private fun LongPressableTonalIconButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = if (enabled) colors.contentColor else colors.disabledContentColor,
+        )
+    }
+}
+
+/**
+ * One picture of a history-style grid: the picture, its date and, while
+ * selecting, a mark. Shared by the generation history and the input library.
+ */
+@Composable
+internal fun HistoryGridTile(
+    imageFile: java.io.File,
+    timestamp: Long,
+    isFavorite: Boolean,
+    isSelected: Boolean,
+    isSelectionMode: Boolean,
+    timestampFormat: java.text.SimpleDateFormat,
+    // Shown instead of the date when a picture is known by its name.
+    caption: String? = null,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.aspectRatio(1f),
+        shape = MaterialTheme.shapes.medium,
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 2.dp,
+        ),
+    ) {
+        // Clickable inside the card so its ripple is clipped
+        // to the rounded shape (square corners otherwise).
+        Box(
+            modifier = Modifier.combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+        ) {
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(imageFile)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = "Generated image",
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            if (isSelected) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            MaterialTheme.colorScheme.primary.copy(
+                                alpha = 0.2f,
+                            ),
+                        ),
+                )
+            }
+
+            if (isFavorite) {
+                Icon(
+                    imageVector = Icons.Default.Favorite,
+                    contentDescription = "favorited",
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .size(16.dp),
+                )
+            }
+
+            // Timestamp overlay
+            Surface(
+                modifier = Modifier.align(Alignment.BottomStart),
+                shape = RoundedCornerShape(
+                    topStart = 0.dp,
+                    topEnd = 4.dp,
+                    bottomStart = 12.dp,
+                    bottomEnd = 0.dp,
+                ),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    .copy(alpha = 0.8f),
+            ) {
+                Text(
+                    text = remember(timestamp, caption) {
+                        caption ?: timestampFormat.format(java.util.Date(timestamp))
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    // A long name is cut rather than pushed off the picture.
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .widthIn(max = 160.dp)
+                        .padding(
+                            horizontal = 6.dp,
+                            vertical = 3.dp,
+                        ),
+                )
+            }
+
+            // Selection indicator
+            if (isSelectionMode) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .size(24.dp)
+                        .background(
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.scrim.copy(alpha = 0.4f)
+                            },
+                            shape = CircleShape,
+                        )
+                        .border(
+                            width = 2.dp,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                Color.White
+                            },
+                            shape = CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Selected",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The floating bar of a grid in selection mode: exit, select all, save, delete. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun BoxScope.HistorySelectionToolbar(
+    selectedCount: Int,
+    allSelected: Boolean,
+    isBatchSaving: Boolean,
+    onExit: () -> Unit,
+    onToggleSelectAll: () -> Unit,
+    onBatchSave: () -> Unit,
+    onBatchDelete: () -> Unit,
+) {
+    HorizontalFloatingToolbar(
+        expanded = true,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(16.dp),
+        leadingContent = {
+            IconButton(
+                onClick = onExit,
+                enabled = !isBatchSaving,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Exit selection mode",
+                )
+            }
+        },
+        trailingContent = {
+            CompositionLocalProvider(
+                LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
+            ) {
+                IconButton(
+                    onClick = onToggleSelectAll,
+                    enabled = !isBatchSaving,
+                    colors = IconButtonDefaults.iconButtonColors(
+                        contentColor = MaterialTheme.colorScheme.primary,
+                    ),
+                ) {
+                    Icon(
+                        imageVector = if (allSelected) {
+                            Icons.Default.CheckCircle
+                        } else {
+                            Icons.Default.CheckCircleOutline
+                        },
+                        contentDescription = if (allSelected) "Deselect all" else "Select all",
+                    )
+                }
+                IconButton(
+                    onClick = onBatchSave,
+                    enabled = selectedCount > 0 && !isBatchSaving,
+                    colors = IconButtonDefaults.iconButtonColors(
+                        contentColor = MaterialTheme.colorScheme.primary,
+                    ),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Save,
+                        contentDescription = "Save selected",
+                    )
+                }
+                IconButton(
+                    onClick = onBatchDelete,
+                    enabled = selectedCount > 0 && !isBatchSaving,
+                    colors = IconButtonDefaults.iconButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Delete selected",
+                    )
+                }
+            }
+        },
+    ) {
+        Text(
+            text = pluralStringResource(
+                R.plurals.selected_items_count,
+                selectedCount,
+                selectedCount,
+            ),
+            style = MaterialTheme.typography.titleMedium,
         )
     }
 }

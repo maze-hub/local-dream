@@ -137,6 +137,14 @@
     <string name="prompt_tab">프롬프트</string>
     <string name="result_tab">결과</string>
     <string name="history_tab">기록</string>
+    <!-- Pictures uploaded from the web page -->
+    <string name="input_library_title">참조 이미지 보관함</string>
+    <string name="input_library_count">%1$d장 · %2$s</string>
+    <string name="input_library_empty">참조 이미지 보관함이 비어 있습니다</string>
+    <string name="input_library_empty_hint">웹 페이지에서 작업에 업로드한 이미지가 여기에 보관되며, 생성 이미지와 같은 방법으로 갤러리에 저장할 수 있습니다.</string>
+    <string name="input_library_all">전체</string>
+    <string name="input_library_unfiled">미분류</string>
+    <string name="input_library_folder_empty">이 폴더에는 아직 이미지가 없습니다. 웹 페이지의 보관함에서 이미지를 옮겨올 수 있습니다.</string>
     <string name="no_history">생성 기록이 없습니다</string>
     <string name="no_history_hint">생성 후 기록이 저장됩니다</string>
     <plurals name="selected_items_count">

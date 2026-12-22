@@ -137,6 +137,14 @@
     <string name="prompt_tab">プロンプト</string>
     <string name="result_tab">結果</string>
     <string name="history_tab">履歴</string>
+    <!-- Pictures uploaded from the web page -->
+    <string name="input_library_title">参考画像ライブラリ</string>
+    <string name="input_library_count">%1$d 枚 · %2$s</string>
+    <string name="input_library_empty">参考画像ライブラリは空です</string>
+    <string name="input_library_empty_hint">Web ページからタスクにアップロードした画像がここに保存され、生成画像と同じようにギャラリーへ保存できます。</string>
+    <string name="input_library_all">すべて</string>
+    <string name="input_library_unfiled">未分類</string>
+    <string name="input_library_folder_empty">このフォルダにはまだ画像がありません。Web ページのライブラリから画像を移動できます。</string>
     <string name="no_history">生成履歴がありません</string>
     <string name="no_history_hint">生成後に履歴が保存されます</string>
     <plurals name="selected_items_count">

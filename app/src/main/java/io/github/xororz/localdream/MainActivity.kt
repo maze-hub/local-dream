@@ -29,6 +29,7 @@ import io.github.xororz.localdream.navigation.Screen
 import io.github.xororz.localdream.service.WebAccessService
 import io.github.xororz.localdream.ui.components.WebClientAccessDialog
 import io.github.xororz.localdream.ui.screens.HistoryScreen
+import io.github.xororz.localdream.ui.screens.InputLibraryScreen
 import io.github.xororz.localdream.ui.screens.MigrationScreen
 import io.github.xororz.localdream.ui.screens.ModelListScreen
 import io.github.xororz.localdream.ui.screens.ModelRunScreen
@@ -219,6 +220,9 @@ private fun AppContent() {
         }
         composable(Screen.History.route) {
             HistoryScreen(navController)
+        }
+        composable(Screen.InputLibrary.route) {
+            InputLibraryScreen(navController)
         }
         composable(Screen.RemoteLink.route) {
             RemoteScreen(navController)

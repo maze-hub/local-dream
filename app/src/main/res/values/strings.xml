@@ -141,6 +141,14 @@
     <string name="prompt_tab">Prompt</string>
     <string name="result_tab">Result</string>
     <string name="history_tab">History</string>
+    <!-- Pictures uploaded from the web page -->
+    <string name="input_library_title">Input library</string>
+    <string name="input_library_count">%1$d pictures · %2$s</string>
+    <string name="input_library_empty">The input library is empty</string>
+    <string name="input_library_empty_hint">Pictures you upload for tasks from the web page are kept here, and can be saved to the gallery like generated images.</string>
+    <string name="input_library_all">All</string>
+    <string name="input_library_unfiled">Unfiled</string>
+    <string name="input_library_folder_empty">This folder has no pictures yet. Pictures can be moved into it from the library on the web page.</string>
     <string name="no_history">No generation history</string>
     <string name="no_history_hint">History will be saved after generation</string>
     <plurals name="selected_items_count">
